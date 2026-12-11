@@ -382,8 +382,9 @@
   </div>
 
   <script>
-    const API_BASE = 'http://127.0.0.1:8000';
-    const TOKEN_KEY = 'tubelens_auth_token_v33';
+    const API_BASE = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+  ? 'http://127.0.0.1:8000'
+  : 'https://tubelens-ai-backend.onrender.com';
 
     const state = {
       token: localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '',
