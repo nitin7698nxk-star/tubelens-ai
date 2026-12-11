@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TubeLens AI — Smart YouTube Study &amp; Notes Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { 50: '#fff1f2', 100: '#ffe4e6', 500: '#f43f5e', 600: '#e11d48', 700: '#be123c' },
+            lens: { 50: '#eef2ff', 100: '#e0e7ff', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #sidebar { transition: width 0.22s ease, padding 0.22s ease, transform 0.22s ease, border-color 0.22s ease; }
+    @media (min-width: 768px) {
+      #sidebar.desktop-closed {
+        width: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        border-right-width: 0 !important;
+        overflow: hidden !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen overflow-hidden transition-colors">
+
+  <!-- ==================== VIEW 0: LOGIN / SIGN UP PAGE ==================== -->
+  <div id="authView" class="h-screen w-full overflow-y-auto grid grid-cols-1 lg:grid-cols-2 bg-white dark:bg-slate-950">
+    <div class="flex items-center justify-center px-6 py-10 sm:px-12">
+      <div class="w-full max-w-[400px] space-y-6 fade-in">
+        <div class="text-xl font-extrabold tracking-tight">
+          <span>Tube</span><span class="text-lens-600">Lens</span> <span class="font-semibold text-slate-700 dark:text-slate-300">AI</span>
+        </div>
+
+        <div>
+          <h1 id="authHeading" class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Welcome back</h1>
+          <p id="authSubheading" class="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Sign in to access your saved chats and study notes.</p>
+        </div>
+
+        <div class="grid grid-cols-2 p-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+          <button id="tabLoginBtn" type="button" class="py-2 text-sm font-semibold rounded-full bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition">Log in</button>
+          <button id="tabSignupBtn" type="button" class="py-2 text-sm font-semibold rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Sign up</button>
+        </div>
+
+        <button id="googleAuthBtn" type="button" class="w-full py-2.5 px-4 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.88-3.02c-1.07.72-2.44 1.15-4.05 1.15-3.12 0-5.76-2.11-6.7-4.94H1.29v3.11A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.3 14.29a7.2 7.2 0 0 1 0-4.58V6.6H1.29a12 12 0 0 0 0 10.8l4.01-3.11z"/>
+            <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4.01 3.11c.94-2.83 3.58-4.94 6.7-4.94z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="relative flex items-center justify-center">
+          <div class="w-full border-t border-slate-200 dark:border-slate-800"></div>
+          <span class="px-3 text-xs text-slate-400 bg-white dark:bg-slate-950 whitespace-nowrap">or use email</span>
+          <div class="w-full border-t border-slate-200 dark:border-slate-800"></div>
+        </div>
+
+        <div id="authMsgBox" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-medium"></div>
+
+        <form id="authForm" class="space-y-4">
+          <div id="authNameWrap" class="hidden">
+            <label for="authName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Full name</label>
+            <input id="authName" type="text" placeholder="Your full name" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:border-lens-600 transition" />
+          </div>
+
+          <div>
+            <label for="authEmail" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
+            <input id="authEmail" type="email" required placeholder="you@college.edu" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:border-lens-600 transition" />
+          </div>
+
+          <div>
+            <label for="authPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+            <div class="relative">
+              <input id="authPassword" type="password" required minlength="6" placeholder="Enter your password" class="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:border-lens-600 transition" />
+              <button id="togglePassBtn" type="button" title="Toggle password visibility" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs">
+            <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+              <input id="authRemember" type="checkbox" checked class="rounded border-slate-300 text-lens-600 focus:ring-lens-600" />
+              <span>Remember me</span>
+            </label>
+            <button id="forgotPassBtn" type="button" class="font-semibold text-lens-600 hover:text-lens-700">Forgot password?</button>
+          </div>
+
+          <button id="authSubmitBtn" type="submit" class="w-full py-3 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">Log in</button>
+        </form>
+
+        <p class="text-center text-xs text-slate-500 dark:text-slate-400">
+          <span id="authSwitchPrompt">New here?</span>
+          <button id="authSwitchBtn" type="button" class="ml-1 font-semibold text-lens-600 hover:underline">Create an account</button>
+        </p>
+      </div>
+    </div>
+
+    <div class="hidden lg:flex flex-col items-center justify-center bg-[#f4f6fb] dark:bg-slate-900 px-12 py-10 border-l border-slate-200/70 dark:border-slate-800">
+      <div class="w-full max-w-md space-y-6">
+        <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug">
+          From syllabus to <span class="text-lens-600">best videos</span> and notes, all in one chat.
+        </h2>
+
+        <div class="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-md shadow-slate-200/60 dark:shadow-none border border-slate-200/70 dark:border-slate-700 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-lens-600/20 text-lens-600 dark:text-indigo-300 text-xs font-semibold">Option 1 · Deep &amp; Exam Guide</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold">9.2/10</span>
+          </div>
+          <div class="text-base font-bold text-slate-900 dark:text-white">Kinematics in one shot, with PYQs</div>
+          <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Ready-to-revise notes: key formulas, solved examples, and core concepts with clickable timestamps.
+          </p>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-700 text-lens-600 dark:text-indigo-300 text-xs font-semibold">02:15 Velocity</span>
+            <span class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-700 text-lens-600 dark:text-indigo-300 text-xs font-semibold">24:05 PYQs</span>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400">Free to start · Supports English, Hinglish &amp; Hindi videos</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Email Sign-In Modal -->
+  <div id="googleModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Continue with Google</h3>
+        <button id="closeGoogleModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Enter your Google email address to sign in and sync your chats and study notes.</p>
+      <form id="googleQuickForm" class="space-y-3">
+        <input id="googleQuickEmail" type="email" required placeholder="yourname@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:border-lens-600" />
+        <input id="googleQuickName" type="text" placeholder="Your name (optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:border-lens-600" />
+        <button type="submit" class="w-full py-2.5 rounded-full bg-lens-600 hover:bg-lens-700 text-white text-sm font-semibold transition">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Forgot Password Modal -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Reset password</h3>
+        <button id="closeResetModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="resetForm" class="space-y-3">
+        <input id="resetEmail" type="email" required placeholder="Registered email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:border-lens-600" />
+        <input id="resetNewPass" type="password" required minlength="6" placeholder="New password (min 6 characters)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:border-lens-600" />
+        <button type="submit" class="w-full py-2.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Update password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="appShell" class="hidden h-screen w-full overflow-hidden flex">
+    <div id="sidebarOverlay" class="hidden fixed inset-0 z-30 bg-slate-950/50 md:hidden"></div>
+
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-64 shrink-0 bg-[#f4f6fb] dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between p-4 transform -translate-x-full md:translate-x-0">
+      <div class="flex flex-col min-h-0 flex-1 space-y-5">
+        <div class="flex items-center justify-between px-1">
+          <button id="brandBtn" type="button" class="text-left focus:outline-none">
+            <div class="text-lg font-extrabold tracking-tight">
+              <span>Tube</span><span class="text-lens-600">Lens</span> <span class="font-semibold text-slate-700 dark:text-slate-300">AI</span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
+              <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="statusText">Connecting...</span>
+            </div>
+          </button>
+          <button id="collapseSidebarBtn" type="button" title="Close sidebar" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button id="newChatBtn" type="button" class="w-full py-2.5 px-4 rounded-full bg-slate-200/80 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>New chat</span>
+        </button>
+
+        <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-5">
+          <div>
+            <p class="px-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Saved chats</p>
+            <div id="savedChatsList" class="space-y-1"></div>
+          </div>
+
+          <div>
+            <p class="px-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Library</p>
+            <div class="space-y-1">
+              <button type="button" data-lib="bookmarks" class="lib-btn w-full px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-between transition">
+                <span class="flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4 text-slate-500"></i>Bookmarks</span>
+                <span id="bookmarksCount" class="text-xs font-semibold text-slate-500">0</span>
+              </button>
+              <button type="button" data-lib="completed" class="lib-btn w-full px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-between transition">
+                <span class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-slate-500"></i>Completed topics</span>
+                <span id="completedCount" class="text-xs font-semibold text-slate-500">0</span>
+              </button>
+              <button type="button" data-lib="notes" class="lib-btn w-full px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-between transition">
+                <span class="flex items-center gap-2"><i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i>Saved notes</span>
+                <span id="notesCount" class="text-xs font-semibold text-slate-500">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div class="px-2 py-2 rounded-xl bg-white/80 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="userAvatar" class="w-8 h-8 rounded-full bg-lens-600 text-white text-xs font-bold flex items-center justify-center shrink-0">U</div>
+            <div class="min-w-0">
+              <div id="userNameText" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Student</div>
+              <div id="userEmailText" class="text-[11px] text-slate-500 truncate">student@email.com</div>
+            </div>
+          </div>
+          <button id="logoutBtn" type="button" title="Log out" class="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-rose-50 dark:hover:bg-slate-700 transition shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <button id="darkModeBtn" type="button" class="w-full px-3 py-2 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
+          <i id="darkModeIcon" data-lucide="moon" class="w-4 h-4"></i>
+          <span id="darkModeLabel">Dark mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0 h-screen bg-white dark:bg-slate-950 relative">
+      <div id="topOpenBar" class="hidden md:hidden items-center gap-2 px-4 pt-3 shrink-0">
+        <button id="expandSidebarBtn" type="button" title="Open sidebar" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="panel-left-open" class="w-4 h-4"></i>
+        </button>
+        <span class="text-sm font-extrabold">Tube<span class="text-lens-600">Lens</span> AI</span>
+      </div>
+
+      <div class="md:hidden flex items-center justify-between px-4 h-14 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <button id="openSidebarBtn" type="button" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="font-extrabold text-base">Tube<span class="text-lens-600">Lens</span> AI</div>
+        <button id="mobileNewChatBtn" type="button" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="square-pen" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input id="universalFileInput" type="file" accept="image/*,.pdf,.docx,.pptx,.txt,.md" class="hidden" />
+
+      <div id="mainScroll" class="flex-1 overflow-y-auto">
+        <section id="homeView" class="min-h-full flex flex-col items-center justify-center px-4 py-10 max-w-3xl mx-auto text-center fade-in">
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+            What would you like to <span class="text-lens-600">learn today?</span>
+          </h1>
+          <p class="mt-3 text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-xl">
+            Enter a topic or attach your syllabus, notes, or question paper to get the best YouTube videos and structured study notes.
+          </p>
+
+          <form id="homeForm" class="w-full max-w-2xl mt-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg shadow-slate-200/50 dark:shadow-none p-3.5 text-left transition focus-within:border-lens-600">
+            <div id="homePendingFileWrap" class="hidden mb-2 px-1"></div>
+
+            <textarea
+              id="homeInput"
+              rows="2"
+              placeholder="Search a topic, or add instructions for your attached file..."
+              class="w-full resize-none bg-transparent px-2 pt-1 pb-2 text-sm sm:text-base text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
+            ></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="homeUploadBtn" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition">
+                  <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                  <span>Upload file</span>
+                </button>
+                <button id="homeCommentsToggle" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition">
+                  <i data-lucide="message-square-text" class="w-3.5 h-3.5"></i>
+                  <span>Analyze comments</span>
+                </button>
+              </div>
+              <button type="submit" class="px-5 py-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                <span>Search</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-5 max-w-2xl">
+            <button type="button" data-quick="B.Tech & CS" class="quick-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">B.Tech &amp; CS</button>
+            <button type="button" data-quick="Class 12th" class="quick-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">Class 12th</button>
+            <button type="button" data-quick="Cooking" class="quick-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">Cooking</button>
+            <button type="button" data-quick="Banking" class="quick-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">Banking</button>
+            <button type="button" data-lang="English" class="lang-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">English</button>
+            <button type="button" data-dur="Short" class="dur-pill px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-lens-600 hover:text-lens-600 transition">Under 15 min</button>
+          </div>
+          <p class="mt-4 text-xs text-slate-400">Attach PDF, DOCX, PPTX, TXT, image, or press Ctrl+V to paste — then click Search</p>
+        </section>
+
+        <section id="chatView" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-36 space-y-8"></section>
+
+        <section id="libraryView" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 id="libraryTitle" class="text-2xl font-extrabold">Library</h2>
+            <button id="backToHomeBtn" type="button" class="px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Back</button>
+          </div>
+          <div id="libraryBody" class="space-y-4"></div>
+        </section>
+      </div>
+
+      <div id="bottomBar" class="hidden shrink-0 border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur px-4 py-3">
+        <form id="bottomForm" class="max-w-3xl mx-auto">
+          <div id="bottomPendingFileWrap" class="hidden mb-2"></div>
+          <div class="flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 shadow-sm focus-within:border-lens-600">
+            <button id="bottomUploadBtn" type="button" title="Attach file" class="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i data-lucide="paperclip" class="w-4 h-4"></i>
+            </button>
+            <input id="bottomInput" type="text" placeholder="Ask a follow-up (e.g., 'only short English videos') or attach a file..." class="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none" />
+            <button id="bottomCommentsToggle" type="button" class="hidden sm:inline-flex px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Analyze comments</button>
+            <button type="submit" class="px-4 py-2 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold transition">Send</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI NOTES MODAL -->
+  <div id="notesModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div class="min-w-0 pr-4">
+          <h3 id="notesModalTitle" class="text-base font-bold truncate">AI Study Notes</h3>
+          <p id="notesModalMeta" class="text-xs text-slate-500 truncate"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="copyNotesBtn" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Copy</button>
+          <button id="saveNotesBtn" type="button" class="px-3 py-1.5 rounded-full bg-lens-600 hover:bg-lens-700 text-white text-xs font-semibold">Save</button>
+          <button id="exportPdfBtn" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">PDF</button>
+          <button id="closeNotesModalBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Notes Options Bar -->
+      <div id="notesControlsBar" class="px-5 py-2.5 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+        <select id="notesTypeSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:outline-none focus:border-lens-600">
+          <option value="auto">Balanced Notes</option>
+          <option value="lecture">Exam &amp; Lecture Guide</option>
+          <option value="revision">Quick Revision Sheet</option>
+          <option value="steps">Step-by-Step Guide</option>
+        </select>
+        <input id="notesStartInput" type="text" placeholder="Start (e.g. 02:00)" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:border-lens-600" />
+        <input id="notesEndInput" type="text" placeholder="End (e.g. 12:30)" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:border-lens-600" />
+        <button id="regenNotesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition">Regenerate</button>
+      </div>
+
+      <div id="notesModalBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://127.0.0.1:8000';
+    const TOKEN_KEY = 'tubelens_auth_token_v33';
+
+    const state = {
+      token: localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '',
+      user: null,
+      authMode: 'login',
+      chats: [],
+      activeChatId: null,
+      bookmarks: [],
+      completed: [],
+      notes: [],
+      category: 'All',
+      language: 'Any',
+      duration: 'Any',
+      includeComments: false,
+      pendingFile: null,
+      currentNoteVideo: null,
+      currentNoteObj: null,
+      syncTimer: null,
+      desktopSidebarClosed: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseTimeToSeconds(timeStr) {
+      const parts = String(timeStr || '').trim().split(':').map(Number);
+      if (parts.some(Number.isNaN)) return 0;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return parts[0] || 0;
+    }
+
+    function friendlyError(err) {
+      console.error('[TubeLens Error]', err);
+      if (err && err.friendly) return err.friendly;
+      const raw = String((err && err.message) || err || '').toLowerCase();
+      if (raw.includes('failed to fetch') || raw.includes('networkerror') || raw.includes('load failed')) {
+        return 'Unable to connect to the server. Please make sure the backend is running.';
+      }
+      if (raw.includes('timeout') || raw.includes('abort')) {
+        return 'The request took too long to respond. Please try again.';
+      }
+      if (raw.includes('401') || raw.includes('expired') || raw.includes('sign in')) {
+        return 'Your session has expired. Please sign in again.';
+      }
+      return 'Something went wrong. Please try again in a moment.';
+    }
+
+    async function apiFetch(path, options = {}, retryCount = 1) {
+      const headers = Object.assign({}, options.headers || {});
+      if (state.token) {
+        headers['Authorization'] = 'Bearer ' + state.token;
+      }
+
+      for (let attempt = 0; attempt <= retryCount; attempt++) {
+        try {
+          const res = await fetch(API_BASE + path, Object.assign({}, options, { headers }));
+          let data = null;
+          try {
+            data = await res.json();
+          } catch (_) {}
+          if (!res.ok) {
+            const detail = (data && data.detail) ? String(data.detail) : '';
+            const err = new Error(detail || ('HTTP ' + res.status));
+            if (detail && detail.length < 180 && !detail.includes('Traceback')) {
+              err.friendly = detail;
+            }
+            if (res.status >= 500 && attempt < retryCount) {
+              await new Promise((r) => setTimeout(r, 450));
+              continue;
+            }
+            throw err;
+          }
+          return data;
+        } catch (e) {
+          if (attempt < retryCount && (!e.friendly)) {
+            await new Promise((r) => setTimeout(r, 450));
+            continue;
+          }
+          throw e;
+        }
+      }
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // ==================== DARK MODE ====================
+    function initTheme() {
+      const saved = localStorage.getItem('tubelens_theme');
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+      updateThemeLabel();
+    }
+
+    function updateThemeLabel() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const lbl = $('darkModeLabel');
+      const icon = $('darkModeIcon');
+      if (lbl) lbl.textContent = isDark ? 'Light mode' : 'Dark mode';
+      if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      refreshIcons();
+    }
+
+    $('darkModeBtn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem(
+        'tubelens_theme',
+        document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+      );
+      updateThemeLabel();
+    });
+
+    // ==================== AUTH UI & LOGIC ====================
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      const isLogin = mode === 'login';
+      $('authHeading').textContent = isLogin ? 'Welcome back' : 'Create your account';
+      $('authSubheading').textContent = isLogin
+        ? 'Sign in to access your saved chats and study notes.'
+        : 'Create an account to sync your chats, bookmarks, and notes.';
+      $('authNameWrap').classList.toggle('hidden', isLogin);
+      $('authSubmitBtn').textContent = isLogin ? 'Log in' : 'Sign up';
+      $('authSwitchPrompt').textContent = isLogin ? 'New here?' : 'Already have an account?';
+      $('authSwitchBtn').textContent = isLogin ? 'Create an account' : 'Log in';
+
+      $('tabLoginBtn').className = isLogin
+        ? 'py-2 text-sm font-semibold rounded-full bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition'
+        : 'py-2 text-sm font-semibold rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      $('tabSignupBtn').className = !isLogin
+        ? 'py-2 text-sm font-semibold rounded-full bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition'
+        : 'py-2 text-sm font-semibold rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      hideAuthMsg();
+    }
+
+    function showAuthMsg(msg, isSuccess = false) {
+      const box = $('authMsgBox');
+      box.textContent = msg;
+      box.className = isSuccess
+        ? 'px-3.5 py-2.5 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : 'px-3.5 py-2.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+    }
+
+    function hideAuthMsg() {
+      $('authMsgBox').className = 'hidden';
+    }
+
+    function saveToken(token, remember) {
+      state.token = token;
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      if (remember) localStorage.setItem(TOKEN_KEY, token);
+      else sessionStorage.setItem(TOKEN_KEY, token);
+    }
+
+    function clearToken() {
+      state.token = '';
+      state.user = null;
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+
+    async function enterWorkspace(user) {
+      state.user = user;
+      $('authView').classList.add('hidden');
+      $('appShell').classList.remove('hidden');
+      $('userNameText').textContent = user.name || 'Student';
+      $('userEmailText').textContent = user.email || '';
+      $('userAvatar').textContent = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+      await loadUserDataFromServer();
+      renderSidebar();
+      showView('home');
+      refreshIcons();
+    }
+
+    function showAuthScreen() {
+      $('appShell').classList.add('hidden');
+      $('authView').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    $('tabLoginBtn').addEventListener('click', () => setAuthMode('login'));
+    $('tabSignupBtn').addEventListener('click', () => setAuthMode('signup'));
+    $('authSwitchBtn').addEventListener('click', () => {
+      setAuthMode(state.authMode === 'login' ? 'signup' : 'login');
+    });
+
+    $('togglePassBtn').addEventListener('click', () => {
+      const inp = $('authPassword');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthMsg();
+      const email = $('authEmail').value.trim();
+      const password = $('authPassword').value;
+      const remember = $('authRemember').checked;
+      const btn = $('authSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = state.authMode === 'login' ? 'Signing in...' : 'Creating account...';
+
+      try {
+        const endpoint = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/signup';
+        const body = state.authMode === 'login'
+          ? { email, password, remember }
+          : { name: $('authName').value.trim(), email, password, remember };
+        const data = await apiFetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }, 0);
+        saveToken(data.token, remember);
+        await enterWorkspace(data.user);
+      } catch (err) {
+        showAuthMsg(friendlyError(err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = state.authMode === 'login' ? 'Log in' : 'Sign up';
+      }
+    });
+
+    $('googleAuthBtn').addEventListener('click', () => {
+      $('googleModal').classList.remove('hidden');
+      $('googleQuickEmail').focus();
+    });
+    $('closeGoogleModalBtn').addEventListener('click', () => $('googleModal').classList.add('hidden'));
+
+    $('googleQuickForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('googleQuickEmail').value.trim();
+      const name = $('googleQuickName').value.trim();
+      const remember = $('authRemember').checked;
+      try {
+        const data = await apiFetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, name, remember })
+        }, 0);
+        $('googleModal').classList.add('hidden');
+        saveToken(data.token, remember);
+        await enterWorkspace(data.user);
+      } catch (err) {
+        $('googleModal').classList.add('hidden');
+        showAuthMsg(friendlyError(err));
+      }
+    });
+
+    $('forgotPassBtn').addEventListener('click', () => {
+      $('resetEmail').value = $('authEmail').value.trim();
+      $('resetModal').classList.remove('hidden');
+    });
+    $('closeResetModalBtn').addEventListener('click', () => $('resetModal').classList.add('hidden'));
+
+    $('resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await apiFetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: $('resetEmail').value.trim(),
+            new_password: $('resetNewPass').value
+          })
+        }, 0);
+        $('resetModal').classList.add('hidden');
+        showAuthMsg(data.message || 'Password updated successfully.', true);
+      } catch (err) {
+        $('resetModal').classList.add('hidden');
+        showAuthMsg(friendlyError(err));
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/auth/logout', { method: 'POST' }, 0);
+      } catch (_) {}
+      clearToken();
+      state.chats = [];
+      state.bookmarks = [];
+      state.completed = [];
+      state.notes = [];
+      state.activeChatId = null;
+      showAuthScreen();
+    });
+
+    // ==================== SERVER SYNC ====================
+    async function loadUserDataFromServer() {
+      try {
+        const data = await apiFetch('/api/user/data');
+        state.chats = Array.isArray(data.chats) ? data.chats : [];
+        state.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
+        state.completed = Array.isArray(data.completed) ? data.completed : [];
+        state.notes = Array.isArray(data.notes) ? data.notes : [];
+      } catch (err) {
+        console.warn('Could not load saved data:', err);
+      }
+    }
+
+    function scheduleSyncToServer() {
+      if (!state.token) return;
+      clearTimeout(state.syncTimer);
+      state.syncTimer = setTimeout(async () => {
+        try {
+          await apiFetch('/api/user/data', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chats: state.chats,
+              bookmarks: state.bookmarks,
+              completed: state.completed,
+              notes: state.notes
+            })
+          }, 0);
+        } catch (err) {
+          console.warn('Sync skipped:', err);
+        }
+      }, 400);
+    }
+
+    // ==================== SIDEBAR SLIDE OPEN / CLOSE ====================
+    function closeMobileSidebar() {
+      $('sidebar').classList.add('-translate-x-full');
+      $('sidebarOverlay').classList.add('hidden');
+    }
+
+    function openMobileSidebar() {
+      $('sidebar').classList.remove('-translate-x-full');
+      $('sidebarOverlay').classList.remove('hidden');
+    }
+
+    $('openSidebarBtn').addEventListener('click', openMobileSidebar);
+    $('sidebarOverlay').addEventListener('click', closeMobileSidebar);
+
+    $('collapseSidebarBtn').addEventListener('click', () => {
+      if (window.innerWidth < 768) {
+        closeMobileSidebar();
+      } else {
+        state.desktopSidebarClosed = true;
+        $('sidebar').classList.add('desktop-closed');
+        $('topOpenBar').classList.remove('hidden', 'md:hidden');
+        $('topOpenBar').classList.add('hidden', 'md:flex');
+      }
+    });
+
+    $('expandSidebarBtn').addEventListener('click', () => {
+      state.desktopSidebarClosed = false;
+      $('sidebar').classList.remove('desktop-closed');
+      $('topOpenBar').classList.remove('md:flex');
+      $('topOpenBar').classList.add('hidden', 'md:hidden');
+    });
+
+    // ==================== HEALTH CHECK ====================
+    async function checkBackend() {
+      try {
+        const res = await fetch(API_BASE + '/health');
+        const data = await res.json();
+        $('statusDot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+        $('statusText').textContent = 'Connected v' + (data.version || '3.4.0');
+      } catch (_) {
+        $('statusDot').className = 'w-2 h-2 rounded-full bg-rose-500';
+        $('statusText').textContent = 'Backend offline';
+      }
+    }
+
+    // ==================== VIEW SWITCHING ====================
+    function showView(name) {
+      $('homeView').classList.toggle('hidden', name !== 'home');
+      $('chatView').classList.toggle('hidden', name !== 'chat');
+      $('libraryView').classList.toggle('hidden', name !== 'library');
+      $('bottomBar').classList.toggle('hidden', name !== 'chat');
+      closeMobileSidebar();
+      refreshIcons();
+    }
+
+    function startNewChat() {
+      state.activeChatId = null;
+      clearPendingFile();
+      $('homeInput').value = '';
+      showView('home');
+      renderSidebar();
+    }
+
+    $('newChatBtn').addEventListener('click', startNewChat);
+    $('mobileNewChatBtn').addEventListener('click', startNewChat);
+    $('brandBtn').addEventListener('click', startNewChat);
+    $('backToHomeBtn').addEventListener('click', () => showView(state.activeChatId ? 'chat' : 'home'));
+
+    // ==================== FILE STAGING (NO AUTO-SEND) ====================
+    function stageFile(file) {
+      if (!file) return;
+      state.pendingFile = file;
+      renderPendingFileChips();
+    }
+
+    function clearPendingFile() {
+      state.pendingFile = null;
+      $('universalFileInput').value = '';
+      renderPendingFileChips();
+    }
+
+    function renderPendingFileChips() {
+      const wraps = [$('homePendingFileWrap'), $('bottomPendingFileWrap')];
+      wraps.forEach((wrap) => {
+        if (!wrap) return;
+        if (!state.pendingFile) {
+          wrap.innerHTML = '';
+          wrap.classList.add('hidden');
+          return;
+        }
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = `
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-lens-50 dark:bg-slate-800 text-lens-600 dark:text-indigo-300 text-xs font-semibold border border-lens-100 dark:border-slate-700">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span class="max-w-[220px] truncate">${escapeHtml(state.pendingFile.name)}</span>
+            <button type="button" data-clear-file="1" class="ml-1 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+        `;
+      });
+      document.querySelectorAll('[data-clear-file]').forEach((btn) => {
+        btn.addEventListener('click', clearPendingFile);
+      });
+      refreshIcons();
+    }
+
+    $('homeUploadBtn').addEventListener('click', () => $('universalFileInput').click());
+    $('bottomUploadBtn').addEventListener('click', () => $('universalFileInput').click());
+    $('universalFileInput').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) stageFile(e.target.files[0]);
+    });
+
+    window.addEventListener('paste', (e) => {
+      if (!$('authView').classList.contains('hidden')) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      for (const item of items) {
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) stageFile(f);
+          break;
+        }
+      }
+    });
+
+    // ==================== QUICK FILTERS & COMMENTS TOGGLE ====================
+    function syncCommentToggles() {
+      [$('homeCommentsToggle'), $('bottomCommentsToggle')].forEach((btn) => {
+        if (!btn) return;
+        btn.classList.toggle('border-lens-600', state.includeComments);
+        btn.classList.toggle('text-lens-600', state.includeComments);
+        btn.classList.toggle('bg-lens-50', state.includeComments);
+      });
+    }
+
+    $('homeCommentsToggle').addEventListener('click', () => {
+      state.includeComments = !state.includeComments;
+      syncCommentToggles();
+    });
+    $('bottomCommentsToggle').addEventListener('click', () => {
+      state.includeComments = !state.includeComments;
+      syncCommentToggles();
+    });
+
+    document.querySelectorAll('.quick-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.quick;
+        state.category = state.category === val ? 'All' : val;
+        document.querySelectorAll('.quick-pill').forEach((b) => {
+          const active = b.dataset.quick === state.category;
+          b.classList.toggle('border-lens-600', active);
+          b.classList.toggle('text-lens-600', active);
+          b.classList.toggle('bg-lens-50', active);
+        });
+      });
+    });
+
+    document.querySelectorAll('.lang-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.lang;
+        state.language = state.language === val ? 'Any' : val;
+        btn.classList.toggle('border-lens-600', state.language === val);
+        btn.classList.toggle('text-lens-600', state.language === val);
+        btn.classList.toggle('bg-lens-50', state.language === val);
+      });
+    });
+
+    document.querySelectorAll('.dur-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.duration = state.duration === 'Short' ? 'Any' : 'Short';
+        btn.classList.toggle('border-lens-600', state.duration === 'Short');
+        btn.classList.toggle('text-lens-600', state.duration === 'Short');
+        btn.classList.toggle('bg-lens-50', state.duration === 'Short');
+      });
+    });
+
+    // ==================== SIDEBAR RENDERING ====================
+    function renderSidebar() {
+      $('bookmarksCount').textContent = state.bookmarks.length;
+      $('completedCount').textContent = state.completed.length;
+      $('notesCount').textContent = state.notes.length;
+
+      const list = $('savedChatsList');
+      if (!state.chats.length) {
+        list.innerHTML = '<p class="px-2 text-xs text-slate-400">Your searches &amp; syllabi will appear here.</p>';
+        return;
+      }
+
+      list.innerHTML = state.chats
+        .map((c) => {
+          const active = c.id === state.activeChatId;
+          return `
+            <div class="group flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl cursor-pointer transition ${active ? 'bg-lens-100/80 dark:bg-slate-800 text-lens-700 dark:text-indigo-300 font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'}" data-open-chat="${c.id}">
+              <span class="text-xs truncate">${escapeHtml(c.title)}</span>
+              <button type="button" data-del-chat="${c.id}" class="opacity-0 group-hover:opacity-100 p-1 rounded hover:text-rose-600 transition" title="Delete chat">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      list.querySelectorAll('[data-open-chat]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-del-chat]')) return;
+          state.activeChatId = el.dataset.openChat;
+          showView('chat');
+          renderActiveChat();
+          renderSidebar();
+        });
+      });
+
+      list.querySelectorAll('[data-del-chat]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.delChat;
+          state.chats = state.chats.filter((c) => c.id !== id);
+          if (state.activeChatId === id) {
+            state.activeChatId = null;
+            showView('home');
+          }
+          renderSidebar();
+          scheduleSyncToServer();
+        });
+      });
+
+      refreshIcons();
+    }
+
+    // ==================== CHAT & VIDEO FLOW ====================
+    function getActiveChat() {
+      return state.chats.find((c) => c.id === state.activeChatId) || null;
+    }
+
+    function detectPreferencesFromText(text) {
+      const lower = (text || '').toLowerCase();
+      let lang = state.language;
+      let dur = state.duration;
+      if (lower.includes('hindi')) lang = 'Hindi';
+      else if (lower.includes('hinglish')) lang = 'Hinglish';
+      else if (lower.includes('english')) lang = 'English';
+      if (lower.includes('short') || lower.includes('15 min') || lower.includes('quick')) dur = 'Short';
+      else if (lower.includes('long') || lower.includes('detailed') || lower.includes('one shot')) dur = 'Long';
+      return { lang, dur };
+    }
+
+    async function sendMessage({ text, file, createNewChat }) {
+      const cleanText = (text || '').trim();
+      if (!cleanText && !file) return;
+
+      let chat = createNewChat ? null : getActiveChat();
+      if (!chat) {
+        chat = {
+          id: 'chat_' + Date.now(),
+          title: (cleanText || (file && file.name) || 'New Study Chat').slice(0, 40),
+          turns: []
+        };
+        state.chats.unshift(chat);
+        state.activeChatId = chat.id;
+      }
+
+      const turn = {
+        id: 'turn_' + Date.now(),
+        userText: cleanText,
+        fileName: file ? file.name : '',
+        loading: true,
+        error: '',
+        summary: '',
+        sections: []
+      };
+      chat.turns.push(turn);
+      clearPendingFile();
+      showView('chat');
+      renderSidebar();
+      renderActiveChat();
+      scrollToBottom();
+
+      try {
+        const { lang, dur } = detectPreferencesFromText(cleanText);
+        if (file) {
+          const fd = new FormData();
+          fd.append('file', file);
+          if (cleanText) fd.append('instruction', cleanText);
+          const up = await apiFetch('/api/smart-upload', { method: 'POST', body: fd });
+          if (chat.turns.length === 1 && up.title) chat.title = up.title;
+          turn.summary = up.summary || '';
+          turn.sections = (up.sections || []).map((s, idx) => ({
+            id: s.id || ('sec_' + idx),
+            title: s.title,
+            subtopics: s.subtopics || [],
+            search_query: s.search_query || s.title,
+            videos: [],
+            loading: true,
+            hasMore: true,
+            selectedVideoId: '',
+            error: ''
+          }));
+          turn.loading = false;
+          renderSidebar();
+          renderActiveChat();
+          scheduleSyncToServer();
+
+          for (let i = 0; i < turn.sections.length; i += 2) {
+            const batch = turn.sections.slice(i, i + 2);
+            await Promise.all(
+              batch.map((sec) => fetchVideosForSection(turn, sec, lang, dur, false))
+            );
+          }
+        } else {
+          const sec = {
+            id: 'sec_0',
+            title: cleanText,
+            subtopics: [],
+            search_query: cleanText,
+            videos: [],
+            loading: true,
+            hasMore: true,
+            selectedVideoId: '',
+            error: ''
+          };
+          turn.sections = [sec];
+          turn.loading = false;
+          renderActiveChat();
+          await fetchVideosForSection(turn, sec, lang, dur, false);
+        }
+      } catch (err) {
+        turn.loading = false;
+        turn.error = friendlyError(err);
+        renderActiveChat();
+      }
+      scheduleSyncToServer();
+    }
+
+    async function fetchVideosForSection(turn, sec, lang, dur, append = false) {
+      if (sec.loading && append) return;
+      sec.loading = true;
+      sec.error = '';
+      renderActiveChat();
+      try {
+        const excludeIds = append ? sec.videos.map((v) => v.video_id) : [];
+        const data = await apiFetch('/api/recommend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: sec.search_query,
+            category: state.category,
+            language: lang || state.language,
+            duration: dur || state.duration,
+            include_comments: state.includeComments,
+            limit: 2,
+            exclude_ids: excludeIds
+          })
+        }, 1);
+        const vids = data.videos || [];
+        sec.videos = append ? sec.videos.concat(vids) : vids;
+        sec.hasMore = data.has_more !== false && vids.length > 0;
+        if (!vids.length && !append) {
+          sec.error = 'No videos found for this topic. Try refining your keywords.';
+        }
+      } catch (err) {
+        sec.error = friendlyError(err);
+      } finally {
+        sec.loading = false;
+        renderActiveChat();
+        scheduleSyncToServer();
+      }
+    }
+
+    function renderActiveChat() {
+      const chat = getActiveChat();
+      const box = $('chatView');
+      if (!chat) {
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = chat.turns
+        .map((turn) => {
+          const userLabel = turn.fileName
+            ? `<span class="inline-flex items-center gap-1.5"><i data-lucide="paperclip" class="w-3.5 h-3.5"></i>${escapeHtml(turn.fileName)}${turn.userText ? ' — ' + escapeHtml(turn.userText) : ''}</span>`
+            : escapeHtml(turn.userText);
+
+          let bodyHtml = '';
+          if (turn.loading) {
+            bodyHtml = `
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-lens-600 animate-ping"></span>
+                <span>Analyzing your request and finding the best videos...</span>
+              </div>`;
+          } else if (turn.error) {
+            bodyHtml = `
+              <div class="p-4 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHtml(turn.error)}</span>
+              </div>`;
+          } else {
+            const summaryHtml = turn.summary
+              ? `<p class="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 px-4 py-3 rounded-2xl border border-slate-200/70 dark:border-slate-800">${escapeHtml(turn.summary)}</p>`
+              : '';
+
+            const sectionsHtml = (turn.sections || [])
+              .map((sec, sIdx) => {
+                const isDone = state.completed.some((x) => x.title === sec.title);
+                const subHtml = (sec.subtopics || [])
+                  .map((st) => `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(st)}</span>`)
+                  .join('');
+
+                let vidsHtml = '';
+                if (sec.loading && !sec.videos.length) {
+                  vidsHtml = `<div class="text-xs text-slate-400 py-3">Loading recommended videos...</div>`;
+                } else if (sec.videos.length) {
+                  vidsHtml = sec.videos
+                    .map((v) => {
+                      const isSel = sec.selectedVideoId === v.video_id;
+                      const isSaved = state.bookmarks.some((b) => b.video_id === v.video_id);
+                      const reasonsHtml = (v.reasons || [])
+                        .map((r) => `<li class="text-xs text-slate-600 dark:text-slate-300">• ${escapeHtml(r)}</li>`)
+                        .join('');
+                      return `
+                        <div class="rounded-2xl border ${isSel ? 'border-lens-600 ring-2 ring-lens-600/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row gap-4 transition">
+                          <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="relative sm:w-56 shrink-0 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-video block group">
+                            <img src="${escapeHtml(v.thumbnail)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold">${escapeHtml(v.duration)}</span>
+                          </a>
+                          <div class="flex-1 min-w-0 space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="px-2.5 py-0.5 rounded-full bg-lens-50 dark:bg-lens-600/20 text-lens-600 dark:text-indigo-300 text-[11px] font-semibold">${escapeHtml(v.badge)}</span>
+                              <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">AI score ${v.ai_score}/10</span>
+                              <span class="text-[11px] text-slate-400">${escapeHtml(v.language_tag)} · ${escapeHtml(v.views_text)}</span>
+                            </div>
+                            <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(v.title)}</div>
+                            <div class="text-xs text-slate-500">Best for: ${escapeHtml(v.best_for)}</div>
+                            <ul class="space-y-0.5">${reasonsHtml}</ul>
+                            <div class="flex flex-wrap items-center gap-2 pt-2">
+                              <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="px-4 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">Watch</a>
+                              <button type="button" data-select-sec="${turn.id}::${sIdx}::${v.video_id}" class="px-3.5 py-1.5 rounded-full border ${isSel ? 'border-lens-600 bg-lens-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'} text-xs font-semibold transition">
+                                ${isSel ? 'Selected ✓' : 'Select option'}
+                              </button>
+                              <button type="button" data-notes-vid="${v.video_id}" data-notes-title="${escapeHtml(v.title)}" data-notes-channel="${escapeHtml(v.channel)}" class="px-3.5 py-1.5 rounded-full border border-lens-200 dark:border-indigo-700 text-lens-600 dark:text-indigo-300 hover:bg-lens-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 transition">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>AI Notes
+                              </button>
+                              <button type="button" data-bookmark-vid="${turn.id}::${sIdx}::${v.video_id}" class="px-3 py-1.5 rounded-full text-xs font-semibold ${isSaved ? 'text-lens-600' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}">
+                                ${isSaved ? 'Saved ✓' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>`;
+                    })
+                    .join('');
+                }
+
+                const secErrorHtml = sec.error
+                  ? `<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                      <span>${escapeHtml(sec.error)}</span>
+                      <button type="button" data-retry-sec="${turn.id}::${sIdx}" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-rose-200 text-rose-700 dark:text-rose-300 font-semibold">Retry</button>
+                     </div>`
+                  : '';
+
+                let footerHtml = '';
+                if (sec.videos.length) {
+                  if (sec.hasMore !== false) {
+                    footerHtml = `<div class="text-center"><button type="button" data-more-sec="${turn.id}::${sIdx}" ${sec.loading ? 'disabled' : ''} class="px-4 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">${sec.loading ? 'Loading more...' : 'Load more videos'}</button></div>`;
+                  } else {
+                    footerHtml = `<div class="text-center text-xs text-slate-400">All available videos loaded</div>`;
+                  }
+                }
+
+                return `
+                  <div class="space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">${escapeHtml(sec.title)}</h3>
+                        <div class="flex flex-wrap gap-1.5 mt-1.5">${subHtml}</div>
+                      </div>
+                      <button type="button" data-done-title="${escapeHtml(sec.title)}" class="shrink-0 px-3 py-1 rounded-full border ${isDone ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'} text-xs font-semibold">
+                        ${isDone ? 'Completed ✓' : 'Mark done'}
+                      </button>
+                    </div>
+                    <div class="space-y-3">${vidsHtml}</div>
+                    ${secErrorHtml}
+                    ${footerHtml}
+                  </div>`;
+              })
+              .join('');
+
+            bodyHtml = summaryHtml + sectionsHtml;
+          }
+
+          return `
+            <div class="space-y-4 fade-in">
+              <div class="flex justify-end">
+                <div class="max-w-xl px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-100">${userLabel}</div>
+              </div>
+              <div class="space-y-6">${bodyHtml}</div>
+            </div>`;
+        })
+        .join('');
+
+      bindChatActions(chat);
+      refreshIcons();
+    }
+
+    function bindChatActions(chat) {
+      const box = $('chatView');
+
+      box.querySelectorAll('[data-select-sec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [turnId, sIdxStr, vid] = btn.dataset.selectSec.split('::');
+          const turn = chat.turns.find((t) => t.id === turnId);
+          if (!turn) return;
+          const sec = turn.sections[Number(sIdxStr)];
+          if (!sec) return;
+          sec.selectedVideoId = sec.selectedVideoId === vid ? '' : vid;
+          renderActiveChat();
+          scheduleSyncToServer();
+        });
+      });
+
+      box.querySelectorAll('[data-bookmark-vid]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [turnId, sIdxStr, vid] = btn.dataset.bookmarkVid.split('::');
+          const turn = chat.turns.find((t) => t.id === turnId);
+          const sec = turn && turn.sections[Number(sIdxStr)];
+          const video = sec && sec.videos.find((v) => v.video_id === vid);
+          if (!video) return;
+          const idx = state.bookmarks.findIndex((b) => b.video_id === vid);
+          if (idx >= 0) state.bookmarks.splice(idx, 1);
+          else state.bookmarks.unshift(video);
+          renderSidebar();
+          renderActiveChat();
+          scheduleSyncToServer();
+        });
+      });
+
+      box.querySelectorAll('[data-done-title]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const title = btn.dataset.doneTitle;
+          const idx = state.completed.findIndex((c) => c.title === title);
+          if (idx >= 0) state.completed.splice(idx, 1);
+          else state.completed.unshift({ title, date: new Date().toLocaleDateString() });
+          renderSidebar();
+          renderActiveChat();
+          scheduleSyncToServer();
+        });
+      });
+
+      box.querySelectorAll('[data-more-sec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [turnId, sIdxStr] = btn.dataset.moreSec.split('::');
+          const turn = chat.turns.find((t) => t.id === turnId);
+          const sec = turn && turn.sections[Number(sIdxStr)];
+          if (sec) fetchVideosForSection(turn, sec, state.language, state.duration, true);
+        });
+      });
+
+      box.querySelectorAll('[data-retry-sec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [turnId, sIdxStr] = btn.dataset.retrySec.split('::');
+          const turn = chat.turns.find((t) => t.id === turnId);
+          const sec = turn && turn.sections[Number(sIdxStr)];
+          if (sec) fetchVideosForSection(turn, sec, state.language, state.duration, sec.videos.length > 0);
+        });
+      });
+
+      box.querySelectorAll('[data-notes-vid]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openNotesModal({
+            video_id: btn.dataset.notesVid,
+            title: btn.dataset.notesTitle,
+            channel: btn.dataset.notesChannel
+          });
+        });
+      });
+    }
+
+    function scrollToBottom() {
+      const sc = $('mainScroll');
+      setTimeout(() => { sc.scrollTop = sc.scrollHeight; }, 60);
+    }
+
+    // ==================== FORMS ====================
+    $('homeForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('homeInput').value;
+      $('homeInput').value = '';
+      sendMessage({ text, file: state.pendingFile, createNewChat: true });
+    });
+
+    $('homeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        $('homeForm').dispatchEvent(new Event('submit'));
+      }
+    });
+
+    $('bottomForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('bottomInput').value;
+      $('bottomInput').value = '';
+      sendMessage({ text, file: state.pendingFile, createNewChat: false });
+    });
+
+    // ==================== AI NOTES MODAL (UPGRADED) ====================
+    async function openNotesModal(video) {
+      state.currentNoteVideo = video;
+      state.currentNoteObj = null;
+      $('notesTypeSelect').value = 'auto';
+      $('notesStartInput').value = '';
+      $('notesEndInput').value = '';
+      $('notesControlsBar').classList.remove('hidden');
+      $('notesModal').classList.remove('hidden');
+      await fetchNotesForCurrentVideo();
+    }
+
+    async function fetchNotesForCurrentVideo() {
+      const video = state.currentNoteVideo;
+      if (!video) return;
+
+      $('notesModalTitle').textContent = video.title;
+      $('notesModalMeta').textContent = video.channel || 'Generating structured study notes...';
+      $('notesModalBody').innerHTML = `
+        <div class="flex items-center gap-2.5 text-xs text-slate-500 py-6">
+          <span class="w-2.5 h-2.5 rounded-full bg-lens-600 animate-ping"></span>
+          <span>Generating structured study notes from this video...</span>
+        </div>`;
+      $('regenNotesBtn').disabled = true;
+
+      try {
+        const data = await apiFetch('/api/generate-notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            video_id: video.video_id,
+            title: video.title,
+            channel: video.channel || '',
+            note_type: $('notesTypeSelect').value || 'auto',
+            start_time: $('notesStartInput').value.trim(),
+            end_time: $('notesEndInput').value.trim()
+          })
+        }, 1);
+        state.currentNoteObj = data;
+        const srcLabel = data.source_mode ? (' · Source: ' + data.source_mode) : '';
+        $('notesModalMeta').textContent = (data.channel || '') + srcLabel;
+        renderNotesBody(data.notes || {}, data.video_id);
+      } catch (err) {
+        $('notesModalBody').innerHTML = `
+          <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-medium">
+            ${escapeHtml(friendlyError(err))}
+          </div>`;
+      } finally {
+        $('regenNotesBtn').disabled = false;
+      }
+    }
+
+    function renderNotesBody(n, videoId) {
+      const kp = (n.key_points || []).map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+      const fm = (n.formulas_or_steps || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('');
+      const ts = (n.timestamps || [])
+        .map((t) => {
+          const secs = parseTimeToSeconds(t.time);
+          const href = videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${secs}s` : '#';
+          return `<a href="${href}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-800 hover:bg-lens-100 text-lens-600 dark:text-indigo-300 text-xs font-semibold transition">${escapeHtml(t.time)} · ${escapeHtml(t.label)}</a>`;
+        })
+        .join('');
+      const tips = (n.exam_tips || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('');
+
+      $('notesModalBody').innerHTML = `
+        <div class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-sm leading-relaxed">${escapeHtml(n.summary || '')}</div>
+          ${kp ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Key Concepts</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${kp}</ul></div>` : ''}
+          ${fm ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Formulas &amp; Steps</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${fm}</ul></div>` : ''}
+          ${ts ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Clickable Timestamps</h4><div class="flex flex-wrap gap-2">${ts}</div></div>` : ''}
+          ${tips ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Study &amp; Exam Tips</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${tips}</ul></div>` : ''}
+        </div>`;
+    }
+
+    $('regenNotesBtn').addEventListener('click', fetchNotesForCurrentVideo);
+    $('closeNotesModalBtn').addEventListener('click', () => $('notesModal').classList.add('hidden'));
+
+    $('copyNotesBtn').addEventListener('click', async () => {
+      if (!state.currentNoteObj) return;
+      const n = state.currentNoteObj.notes || {};
+      const lines = [
+        state.currentNoteObj.title,
+        '',
+        n.summary || '',
+        '',
+        'Key Concepts:',
+        ...(n.key_points || []).map((x) => '- ' + x),
+        '',
+        'Formulas & Steps:',
+        ...(n.formulas_or_steps || []).map((x) => '- ' + x),
+        '',
+        'Study & Exam Tips:',
+        ...(n.exam_tips || []).map((x) => '- ' + x)
+      ];
+      try {
+        await navigator.clipboard.writeText(lines.join('\n').trim());
+        $('copyNotesBtn').textContent = 'Copied ✓';
+        setTimeout(() => { $('copyNotesBtn').textContent = 'Copy'; }, 1400);
+      } catch (_) {}
+    });
+
+    $('saveNotesBtn').addEventListener('click', () => {
+      if (!state.currentNoteObj) return;
+      const exists = state.notes.findIndex((x) => x.video_id === state.currentNoteObj.video_id);
+      if (exists >= 0) state.notes[exists] = state.currentNoteObj;
+      else state.notes.unshift(state.currentNoteObj);
+      renderSidebar();
+      scheduleSyncToServer();
+      $('saveNotesBtn').textContent = 'Saved ✓';
+      setTimeout(() => { $('saveNotesBtn').textContent = 'Save'; }, 1400);
+    });
+
+    $('exportPdfBtn').addEventListener('click', () => {
+      if (!state.currentNoteObj) return;
+      const win = window.open('', '_blank', 'width=800,height=900');
+      if (!win) return;
+      const style = win.document.createElement('style');
+      style.textContent = 'body{font-family:Inter,Arial,sans-serif;padding:28px;line-height:1.6;color:#111}h1{font-size:20px;margin-bottom:6px}h4{margin-top:16px;margin-bottom:6px}ul{padding-left:20px}a{color:#4f46e5;text-decoration:none;margin-right:8px}';
+      win.document.head.appendChild(style);
+      const h1 = win.document.createElement('h1');
+      h1.textContent = state.currentNoteObj.title;
+      win.document.body.appendChild(h1);
+      const content = win.document.createElement('div');
+      content.innerHTML = $('notesModalBody').innerHTML;
+      win.document.body.appendChild(content);
+      setTimeout(() => win.print(), 250);
+    });
+
+    // ==================== LIBRARY VIEW ====================
+    function renderLibrary(type) {
+      showView('library');
+      const body = $('libraryBody');
+      if (type === 'bookmarks') {
+        $('libraryTitle').textContent = 'Bookmarks';
+        body.innerHTML = state.bookmarks.length
+          ? state.bookmarks.map((v) => `
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-bold text-sm truncate">${escapeHtml(v.title)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(v.channel)} · ${escapeHtml(v.duration)}</div>
+                </div>
+                <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="shrink-0 px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold">Watch</a>
+              </div>`).join('')
+          : '<p class="text-sm text-slate-400">No bookmarks saved yet.</p>';
+      } else if (type === 'completed') {
+        $('libraryTitle').textContent = 'Completed topics';
+        body.innerHTML = state.completed.length
+          ? state.completed.map((c) => `
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <span class="font-semibold text-sm">${escapeHtml(c.title)}</span>
+                <span class="text-xs text-emerald-600 font-semibold">Completed · ${escapeHtml(c.date || '')}</span>
+              </div>`).join('')
+          : '<p class="text-sm text-slate-400">No completed topics yet.</p>';
+      } else {
+        $('libraryTitle').textContent = 'Saved notes';
+        body.innerHTML = state.notes.length
+          ? state.notes.map((n, idx) => `
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="font-bold text-sm truncate">${escapeHtml(n.title)}</div>
+                  <div class="text-xs text-slate-500">${escapeHtml(n.channel || '')}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-view-saved-note="${idx}" class="px-3.5 py-1.5 rounded-full bg-lens-600 text-white text-xs font-semibold">Open</button>
+                  <button type="button" data-del-saved-note="${idx}" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 hover:text-rose-600">Delete</button>
+                </div>
+              </div>`).join('')
+          : '<p class="text-sm text-slate-400">No saved notes yet.</p>';
+
+        body.querySelectorAll('[data-view-saved-note]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const obj = state.notes[Number(b.dataset.viewSavedNote)];
+            if (!obj) return;
+            state.currentNoteVideo = { video_id: obj.video_id, title: obj.title, channel: obj.channel || '' };
+            state.currentNoteObj = obj;
+            $('notesModalTitle').textContent = obj.title;
+            $('notesModalMeta').textContent = (obj.channel || '') + (obj.source_mode ? ' · Source: ' + obj.source_mode : '');
+            $('notesControlsBar').classList.remove('hidden');
+            renderNotesBody(obj.notes || {}, obj.video_id);
+            $('notesModal').classList.remove('hidden');
+          });
+        });
+
+        body.querySelectorAll('[data-del-saved-note]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.notes.splice(Number(b.dataset.delSavedNote), 1);
+            renderSidebar();
+            scheduleSyncToServer();
+            renderLibrary('notes');
+          });
+        });
+      }
+    }
+
+    document.querySelectorAll('.lib-btn').forEach((btn) => {
+      btn.addEventListener('click', () => renderLibrary(btn.dataset.lib));
+    });
+
+    // ==================== BOOTSTRAP ====================
+    async function boot() {
+      initTheme();
+      refreshIcons();
+      checkBackend();
+
+      if (state.token) {
+        try {
+          const data = await apiFetch('/api/auth/me', {}, 0);
+          await enterWorkspace(data.user);
+          return;
+        } catch (_) {
+          clearToken();
+        }
+      }
+      showAuthScreen();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
