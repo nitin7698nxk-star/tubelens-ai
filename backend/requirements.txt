@@ -10,3 +10,4 @@ pydantic>=2.8.0
 pypdf
 python-docx
 python-pptx
+psycopg[binary]

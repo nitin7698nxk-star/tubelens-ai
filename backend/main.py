@@ -14,7 +14,7 @@ from typing import Any, Optional
 import httpx
 from docx import Document
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from google import genai
@@ -25,11 +25,20 @@ from pydantic import BaseModel
 from pypdf import PdfReader
 from youtube_transcript_api import YouTubeTranscriptApi
 
+try:
+    import psycopg  # type: ignore[import-not-found]
+except ImportError:
+    psycopg = None  # type: ignore[assignment]
+
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+ADMIN_KEY = os.getenv("ADMIN_KEY", "").strip()
+
+USE_POSTGRES = bool(DATABASE_URL and psycopg is not None)
 
 FALLBACK_MODELS = [
     "gemini-3.8-flash",
@@ -44,7 +53,7 @@ APP_DATA_DIR = os.path.join(os.path.expanduser("~"), ".tubelens_ai")
 os.makedirs(APP_DATA_DIR, exist_ok=True)
 DATA_DB = os.path.join(APP_DATA_DIR, "tubelens_data.db")
 
-app = FastAPI(title="TubeLens AI API", version="3.4.0")
+app = FastAPI(title="TubeLens AI API", version="4.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,7 +73,48 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
     )
 
 
-# -------------------- DATABASE INIT --------------------
+# -------------------- UNIFIED DB LAYER (POSTGRESQL OR SQLITE) --------------------
+def _adapt_sql(sql: str) -> str:
+    return sql.replace("?", "%s") if USE_POSTGRES else sql
+
+
+def db_fetchone(sql: str, params: tuple[Any, ...] = ()) -> Optional[tuple[Any, ...]]:
+    q = _adapt_sql(sql)
+    if USE_POSTGRES:
+        with psycopg.connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(q, params)
+                return cur.fetchone()
+    with sqlite3.connect(DATA_DB) as conn:
+        return conn.execute(q, params).fetchone()
+
+
+def db_fetchall(sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+    q = _adapt_sql(sql)
+    if USE_POSTGRES:
+        with psycopg.connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(q, params)
+                return cur.fetchall()
+    with sqlite3.connect(DATA_DB) as conn:
+        return conn.execute(q, params).fetchall()
+
+
+def db_execute(sql: str, params: tuple[Any, ...] = ()) -> int:
+    q = _adapt_sql(sql)
+    if USE_POSTGRES:
+        with psycopg.connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(q, params)
+                rowcount = cur.rowcount
+            conn.commit()
+            return int(rowcount or 0)
+    with sqlite3.connect(DATA_DB) as conn:
+        cur = conn.execute(q, params)
+        conn.commit()
+        return int(cur.rowcount or 0)
+
+
 def init_dbs() -> None:
     with sqlite3.connect(CACHE_DB) as conn:
         conn.execute(
@@ -77,43 +127,90 @@ def init_dbs() -> None:
             """
         )
 
-    with sqlite3.connect(DATA_DB) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                email TEXT UNIQUE NOT NULL,
-                name TEXT NOT NULL,
-                password_hash TEXT,
-                salt TEXT,
-                auth_provider TEXT NOT NULL DEFAULT 'email',
-                avatar_url TEXT DEFAULT '',
-                created_at REAL NOT NULL
+    if USE_POSTGRES:
+        with psycopg.connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id SERIAL PRIMARY KEY,
+                        email TEXT UNIQUE NOT NULL,
+                        name TEXT NOT NULL,
+                        password_hash TEXT,
+                        salt TEXT,
+                        auth_provider TEXT NOT NULL DEFAULT 'email',
+                        avatar_url TEXT DEFAULT '',
+                        created_at DOUBLE PRECISION NOT NULL,
+                        last_login_at DOUBLE PRECISION NOT NULL DEFAULT 0
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        token TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL,
+                        created_at DOUBLE PRECISION NOT NULL,
+                        expires_at DOUBLE PRECISION NOT NULL
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_data (
+                        user_id INTEGER PRIMARY KEY,
+                        chats_json TEXT NOT NULL DEFAULT '[]',
+                        bookmarks_json TEXT NOT NULL DEFAULT '[]',
+                        completed_json TEXT NOT NULL DEFAULT '[]',
+                        notes_json TEXT NOT NULL DEFAULT '[]',
+                        updated_at DOUBLE PRECISION NOT NULL
+                    )
+                    """
+                )
+            conn.commit()
+    else:
+        with sqlite3.connect(DATA_DB) as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL,
+                    password_hash TEXT,
+                    salt TEXT,
+                    auth_provider TEXT NOT NULL DEFAULT 'email',
+                    avatar_url TEXT DEFAULT '',
+                    created_at REAL NOT NULL,
+                    last_login_at REAL NOT NULL DEFAULT 0
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY,
-                user_id INTEGER NOT NULL,
-                created_at REAL NOT NULL,
-                expires_at REAL NOT NULL
+            try:
+                conn.execute("ALTER TABLE users ADD COLUMN last_login_at REAL NOT NULL DEFAULT 0")
+            except Exception:
+                pass
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    created_at REAL NOT NULL,
+                    expires_at REAL NOT NULL
+                )
+                """
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS user_data (
-                user_id INTEGER PRIMARY KEY,
-                chats_json TEXT NOT NULL DEFAULT '[]',
-                bookmarks_json TEXT NOT NULL DEFAULT '[]',
-                completed_json TEXT NOT NULL DEFAULT '[]',
-                notes_json TEXT NOT NULL DEFAULT '[]',
-                updated_at REAL NOT NULL
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS user_data (
+                    user_id INTEGER PRIMARY KEY,
+                    chats_json TEXT NOT NULL DEFAULT '[]',
+                    bookmarks_json TEXT NOT NULL DEFAULT '[]',
+                    completed_json TEXT NOT NULL DEFAULT '[]',
+                    notes_json TEXT NOT NULL DEFAULT '[]',
+                    updated_at REAL NOT NULL
+                )
+                """
             )
-            """
-        )
 
 
 init_dbs()
@@ -156,24 +253,24 @@ def create_session(user_id: int, remember: bool = True) -> str:
     token = secrets.token_urlsafe(32)
     now = time.time()
     ttl = 60 * 60 * 24 * 30 if remember else 60 * 60 * 24
-    with sqlite3.connect(DATA_DB) as conn:
-        conn.execute(
-            "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-            (token, user_id, now, now + ttl),
-        )
+    db_execute(
+        "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+        (token, user_id, now, now + ttl),
+    )
+    db_execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, user_id))
     return token
 
 
 def ensure_user_data_row(user_id: int) -> None:
-    with sqlite3.connect(DATA_DB) as conn:
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO user_data
-            (user_id, chats_json, bookmarks_json, completed_json, notes_json, updated_at)
-            VALUES (?, '[]', '[]', '[]', '[]', ?)
-            """,
-            (user_id, time.time()),
-        )
+    db_execute(
+        """
+        INSERT INTO user_data
+        (user_id, chats_json, bookmarks_json, completed_json, notes_json, updated_at)
+        VALUES (?, '[]', '[]', '[]', '[]', ?)
+        ON CONFLICT (user_id) DO NOTHING
+        """,
+        (user_id, time.time()),
+    )
 
 
 def serialize_user(row: tuple[Any, ...]) -> dict[str, Any]:
@@ -191,16 +288,15 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
         raise HTTPException(status_code=401, detail="Please sign in to continue.")
     token = authorization.split(" ", 1)[1].strip()
     now = time.time()
-    with sqlite3.connect(DATA_DB) as conn:
-        row = conn.execute(
-            """
-            SELECT u.id, u.email, u.name, u.auth_provider, u.avatar_url, s.expires_at
-            FROM sessions s
-            JOIN users u ON u.id = s.user_id
-            WHERE s.token = ?
-            """,
-            (token,),
-        ).fetchone()
+    row = db_fetchone(
+        """
+        SELECT u.id, u.email, u.name, u.auth_provider, u.avatar_url, s.expires_at
+        FROM sessions s
+        JOIN users u ON u.id = s.user_id
+        WHERE s.token = ?
+        """,
+        (token,),
+    )
     if not row or row[5] <= now:
         raise HTTPException(status_code=401, detail="Your session has expired. Please sign in again.")
     return serialize_user(row[:5])
@@ -276,19 +372,23 @@ async def auth_signup(req: SignupRequest) -> dict[str, Any]:
     name = req.name.strip() or email.split("@")[0].replace(".", " ").title()
     salt = secrets.token_hex(16)
     pw_hash = hash_password(req.password, salt)
+    now = time.time()
 
     try:
-        with sqlite3.connect(DATA_DB) as conn:
-            cur = conn.execute(
-                """
-                INSERT INTO users (email, name, password_hash, salt, auth_provider, avatar_url, created_at)
-                VALUES (?, ?, ?, ?, 'email', '', ?)
-                """,
-                (email, name, pw_hash, salt, time.time()),
-            )
-            user_id = int(cur.lastrowid or 0)
-    except sqlite3.IntegrityError:
-        raise HTTPException(status_code=409, detail="This email is already registered. Please log in.")
+        row = db_fetchone(
+            """
+            INSERT INTO users (email, name, password_hash, salt, auth_provider, avatar_url, created_at, last_login_at)
+            VALUES (?, ?, ?, ?, 'email', '', ?, ?)
+            RETURNING id
+            """,
+            (email, name, pw_hash, salt, now, now),
+        )
+        user_id = int(row[0]) if row else 0
+    except Exception as e:
+        msg = str(e).lower()
+        if "unique" in msg or "duplicate" in msg:
+            raise HTTPException(status_code=409, detail="This email is already registered. Please log in.")
+        raise
 
     ensure_user_data_row(user_id)
     token = create_session(user_id, remember=req.remember)
@@ -301,11 +401,10 @@ async def auth_signup(req: SignupRequest) -> dict[str, Any]:
 @app.post("/api/auth/login")
 async def auth_login(req: LoginRequest) -> dict[str, Any]:
     email = req.email.strip().lower()
-    with sqlite3.connect(DATA_DB) as conn:
-        row = conn.execute(
-            "SELECT id, email, name, auth_provider, avatar_url, password_hash, salt FROM users WHERE email = ?",
-            (email,),
-        ).fetchone()
+    row = db_fetchone(
+        "SELECT id, email, name, auth_provider, avatar_url, password_hash, salt FROM users WHERE email = ?",
+        (email,),
+    )
 
     if not row:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
@@ -360,30 +459,31 @@ async def auth_google(req: GoogleAuthRequest) -> dict[str, Any]:
     else:
         raise HTTPException(status_code=400, detail="Google account details are missing.")
 
-    with sqlite3.connect(DATA_DB) as conn:
-        row = conn.execute(
-            "SELECT id, email, name, auth_provider, avatar_url FROM users WHERE email = ?",
-            (email,),
-        ).fetchone()
-        if row:
-            user_id = row[0]
-            user_obj = serialize_user(row)
-        else:
-            cur = conn.execute(
-                """
-                INSERT INTO users (email, name, password_hash, salt, auth_provider, avatar_url, created_at)
-                VALUES (?, ?, NULL, NULL, 'google', ?, ?)
-                """,
-                (email, name or email.split("@")[0], avatar_url, time.time()),
-            )
-            user_id = int(cur.lastrowid or 0)
-            user_obj = {
-                "id": user_id,
-                "email": email,
-                "name": name or email.split("@")[0],
-                "auth_provider": "google",
-                "avatar_url": avatar_url,
-            }
+    row = db_fetchone(
+        "SELECT id, email, name, auth_provider, avatar_url FROM users WHERE email = ?",
+        (email,),
+    )
+    if row:
+        user_id = int(row[0])
+        user_obj = serialize_user(row)
+    else:
+        now = time.time()
+        inserted = db_fetchone(
+            """
+            INSERT INTO users (email, name, password_hash, salt, auth_provider, avatar_url, created_at, last_login_at)
+            VALUES (?, ?, NULL, NULL, 'google', ?, ?, ?)
+            RETURNING id
+            """,
+            (email, name or email.split("@")[0], avatar_url, now, now),
+        )
+        user_id = int(inserted[0]) if inserted else 0
+        user_obj = {
+            "id": user_id,
+            "email": email,
+            "name": name or email.split("@")[0],
+            "auth_provider": "google",
+            "avatar_url": avatar_url,
+        }
 
     ensure_user_data_row(user_id)
     token = create_session(user_id, remember=req.remember)
@@ -398,13 +498,12 @@ async def auth_reset_password(req: ResetPasswordRequest) -> dict[str, Any]:
 
     salt = secrets.token_hex(16)
     pw_hash = hash_password(req.new_password, salt)
-    with sqlite3.connect(DATA_DB) as conn:
-        cur = conn.execute(
-            "UPDATE users SET password_hash = ?, salt = ? WHERE email = ?",
-            (pw_hash, salt, email),
-        )
-        if cur.rowcount == 0:
-            raise HTTPException(status_code=404, detail="No account found with this email address.")
+    updated = db_execute(
+        "UPDATE users SET password_hash = ?, salt = ? WHERE email = ?",
+        (pw_hash, salt, email),
+    )
+    if updated == 0:
+        raise HTTPException(status_code=404, detail="No account found with this email address.")
     return {"ok": True, "message": "Password updated successfully. You can now log in."}
 
 
@@ -417,20 +516,57 @@ async def auth_me(user: dict[str, Any] = Depends(get_current_user)) -> dict[str,
 async def auth_logout(authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization.split(" ", 1)[1].strip()
-        with sqlite3.connect(DATA_DB) as conn:
-            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+        db_execute("DELETE FROM sessions WHERE token = ?", (token,))
     return {"ok": True}
+
+
+# -------------------- ADMIN ACTIVITY STATS (PROTECTED BY ADMIN_KEY) --------------------
+@app.get("/api/admin/stats")
+async def admin_stats(key: str = Query(default="")) -> dict[str, Any]:
+    if not ADMIN_KEY or not hmac.compare_digest(key, ADMIN_KEY):
+        raise HTTPException(status_code=403, detail="Unauthorized.")
+    rows = db_fetchall(
+        """
+        SELECT u.id, u.name, u.email, u.auth_provider, u.created_at, u.last_login_at,
+               d.chats_json, d.bookmarks_json, d.notes_json
+        FROM users u
+        LEFT JOIN user_data d ON d.user_id = u.id
+        ORDER BY u.last_login_at DESC
+        """
+    )
+    users_out: list[dict[str, Any]] = []
+    for r in rows:
+        chats = json.loads(r[6]) if r[6] else []
+        bms = json.loads(r[7]) if r[7] else []
+        notes = json.loads(r[8]) if r[8] else []
+        users_out.append(
+            {
+                "id": r[0],
+                "name": r[1],
+                "email": r[2],
+                "provider": r[3],
+                "signed_up": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(float(r[4] or 0))),
+                "last_login": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(float(r[5] or 0))),
+                "saved_chats": len(chats),
+                "bookmarks": len(bms),
+                "saved_notes": len(notes),
+            }
+        )
+    return {
+        "database": "postgresql" if USE_POSTGRES else "sqlite",
+        "total_users": len(users_out),
+        "users": users_out,
+    }
 
 
 # -------------------- USER DATA SYNC ENDPOINTS --------------------
 @app.get("/api/user/data")
 async def get_user_data(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     ensure_user_data_row(user["id"])
-    with sqlite3.connect(DATA_DB) as conn:
-        row = conn.execute(
-            "SELECT chats_json, bookmarks_json, completed_json, notes_json, updated_at FROM user_data WHERE user_id = ?",
-            (user["id"],),
-        ).fetchone()
+    row = db_fetchone(
+        "SELECT chats_json, bookmarks_json, completed_json, notes_json, updated_at FROM user_data WHERE user_id = ?",
+        (user["id"],),
+    )
     if not row:
         return {"chats": [], "bookmarks": [], "completed": [], "notes": [], "updated_at": 0}
     return {
@@ -448,22 +584,27 @@ async def save_user_data(
     user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     now = time.time()
-    with sqlite3.connect(DATA_DB) as conn:
-        conn.execute(
-            """
-            REPLACE INTO user_data
-            (user_id, chats_json, bookmarks_json, completed_json, notes_json, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (
-                user["id"],
-                json.dumps(payload.chats),
-                json.dumps(payload.bookmarks),
-                json.dumps(payload.completed),
-                json.dumps(payload.notes),
-                now,
-            ),
-        )
+    db_execute(
+        """
+        INSERT INTO user_data
+        (user_id, chats_json, bookmarks_json, completed_json, notes_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (user_id) DO UPDATE SET
+            chats_json = EXCLUDED.chats_json,
+            bookmarks_json = EXCLUDED.bookmarks_json,
+            completed_json = EXCLUDED.completed_json,
+            notes_json = EXCLUDED.notes_json,
+            updated_at = EXCLUDED.updated_at
+        """,
+        (
+            user["id"],
+            json.dumps(payload.chats),
+            json.dumps(payload.bookmarks),
+            json.dumps(payload.completed),
+            json.dumps(payload.notes),
+            now,
+        ),
+    )
     return {"ok": True, "updated_at": now}
 
 
@@ -573,7 +714,7 @@ async def search_youtube_videos(
             q = f"{q} {language}"
 
     fetch_count = max(20, min(max_results, 25))
-    cache_key = f"yt_v34:{q.lower()}:{fetch_count}:{duration}"
+    cache_key = f"yt_v40:{q.lower()}:{fetch_count}:{duration}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached
@@ -759,9 +900,11 @@ async def fetch_transcript_fast(video_id: str, timeout: float = 3.5) -> list[dic
 async def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "version": "3.4.0",
+        "version": "4.0.0",
+        "database": "postgresql" if USE_POSTGRES else "sqlite",
         "gemini_key_loaded": bool(GEMINI_API_KEY),
         "youtube_key_loaded": bool(YOUTUBE_API_KEY),
+        "google_oauth_enabled": bool(GOOGLE_CLIENT_ID),
         "models": FALLBACK_MODELS,
     }
 
@@ -974,7 +1117,7 @@ async def generate_notes(req: NotesRequest) -> dict[str, Any]:
     note_type = (req.note_type or "auto").strip().lower()
     start_t = (req.start_time or "").strip()
     end_t = (req.end_time or "").strip()
-    cache_key = f"notes_v34:{req.video_id}:{note_type}:{start_t}:{end_t}"
+    cache_key = f"notes_v40:{req.video_id}:{note_type}:{start_t}:{end_t}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached
