@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -61,6 +62,10 @@
           <button id="tabSignupBtn" type="button" class="py-2 text-sm font-semibold rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Sign up</button>
         </div>
 
+        <!-- Real Google Sign-In Container (auto-renders official Google button when configured) -->
+        <div id="googleRealBtnWrap" class="hidden flex justify-center"></div>
+
+        <!-- Fallback Google Button (shown on localhost if GOOGLE_CLIENT_ID is not set) -->
         <button id="googleAuthBtn" type="button" class="w-full py-2.5 px-4 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5 transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"/>
@@ -121,7 +126,7 @@
     <div class="hidden lg:flex flex-col items-center justify-center bg-[#f4f6fb] dark:bg-slate-900 px-12 py-10 border-l border-slate-200/70 dark:border-slate-800">
       <div class="w-full max-w-md space-y-6">
         <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug">
-          From syllabus to <span class="text-lens-600">best videos</span> and notes, all in one chat.
+          From syllabus to <span class="text-lens-600">best videos</span>, notes &amp; quizzes — distraction-free.
         </h2>
 
         <div class="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-md shadow-slate-200/60 dark:shadow-none border border-slate-200/70 dark:border-slate-700 space-y-3">
@@ -131,7 +136,7 @@
           </div>
           <div class="text-base font-bold text-slate-900 dark:text-white">Kinematics in one shot, with PYQs</div>
           <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Ready-to-revise notes: key formulas, solved examples, and core concepts with clickable timestamps.
+            Split-screen player with AI notes, clickable timestamps, doubt-solver chat, and instant 5-min quizzes.
           </p>
           <div class="flex flex-wrap items-center gap-2 pt-1">
             <span class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-700 text-lens-600 dark:text-indigo-300 text-xs font-semibold">02:15 Velocity</span>
@@ -139,12 +144,12 @@
           </div>
         </div>
 
-        <p class="text-xs text-slate-500 dark:text-slate-400">Free to start · Supports English, Hinglish &amp; Hindi videos</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Free to start · Cloud-synced across all your devices</p>
       </div>
     </div>
   </div>
 
-  <!-- Google Email Sign-In Modal -->
+  <!-- Local Fallback Google Email Modal -->
   <div id="googleModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xl">
       <div class="flex items-center justify-between">
@@ -234,7 +239,7 @@
       <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
         <div class="px-2 py-2 rounded-xl bg-white/80 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <div id="userAvatar" class="w-8 h-8 rounded-full bg-lens-600 text-white text-xs font-bold flex items-center justify-center shrink-0">U</div>
+            <div id="userAvatar" class="w-8 h-8 rounded-full bg-lens-600 text-white text-xs font-bold flex items-center justify-center shrink-0 overflow-hidden">U</div>
             <div class="min-w-0">
               <div id="userNameText" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Student</div>
               <div id="userEmailText" class="text-[11px] text-slate-500 truncate">student@email.com</div>
@@ -278,7 +283,7 @@
             What would you like to <span class="text-lens-600">learn today?</span>
           </h1>
           <p class="mt-3 text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-xl">
-            Enter a topic or attach your syllabus, notes, or question paper to get the best YouTube videos and structured study notes.
+            Enter a topic or attach your syllabus, notes, or question paper to get the best YouTube videos, distraction-free study mode, and quizzes.
           </p>
 
           <form id="homeForm" class="w-full max-w-2xl mt-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg shadow-slate-200/50 dark:shadow-none p-3.5 text-left transition focus-within:border-lens-600">
@@ -346,38 +351,101 @@
     </div>
   </div>
 
-  <!-- AI NOTES MODAL -->
-  <div id="notesModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-    <div class="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-        <div class="min-w-0 pr-4">
-          <h3 id="notesModalTitle" class="text-base font-bold truncate">AI Study Notes</h3>
-          <p id="notesModalMeta" class="text-xs text-slate-500 truncate"></p>
+  <!-- ==================== DISTRACTION-FREE SPLIT-SCREEN STUDY WORKSPACE ==================== -->
+  <div id="studyModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full h-full max-w-7xl max-h-[94vh] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+
+      <!-- Top Header -->
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0 gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-lens-50 dark:bg-lens-600/20 text-lens-600 dark:text-indigo-300 text-[10px] font-bold uppercase tracking-wider shrink-0">Study Mode</span>
+            <h3 id="studyTitle" class="text-sm sm:text-base font-bold truncate">Video Title</h3>
+          </div>
+          <p id="studyMeta" class="text-xs text-slate-500 truncate mt-0.5"></p>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="copyNotesBtn" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Copy</button>
-          <button id="saveNotesBtn" type="button" class="px-3 py-1.5 rounded-full bg-lens-600 hover:bg-lens-700 text-white text-xs font-semibold">Save</button>
-          <button id="exportPdfBtn" type="button" class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">PDF</button>
-          <button id="closeNotesModalBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <i data-lucide="x" class="w-4 h-4"></i>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="studyYoutubeLink" href="#" target="_blank" rel="noopener" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <span>YouTube</span>
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+          <button id="closeStudyModalBtn" type="button" title="Exit Study Mode" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
       </div>
 
-      <!-- Notes Options Bar -->
-      <div id="notesControlsBar" class="px-5 py-2.5 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
-        <select id="notesTypeSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:outline-none focus:border-lens-600">
-          <option value="auto">Balanced Notes</option>
-          <option value="lecture">Exam &amp; Lecture Guide</option>
-          <option value="revision">Quick Revision Sheet</option>
-          <option value="steps">Step-by-Step Guide</option>
-        </select>
-        <input id="notesStartInput" type="text" placeholder="Start (e.g. 02:00)" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:border-lens-600" />
-        <input id="notesEndInput" type="text" placeholder="End (e.g. 12:30)" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:border-lens-600" />
-        <button id="regenNotesBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition">Regenerate</button>
-      </div>
+      <!-- Split Body: Left Video Player + Right AI Panel -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
 
-      <div id="notesModalBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-sm"></div>
+        <!-- LEFT: Distraction-Free Embedded YouTube Player -->
+        <div class="lg:col-span-7 bg-slate-950 flex flex-col justify-center p-3 sm:p-4 overflow-hidden">
+          <div class="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg">
+            <iframe
+              id="studyIframe"
+              class="w-full h-full"
+              src=""
+              title="TubeLens Distraction-Free Video Player"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <p class="mt-2.5 text-[11px] text-slate-400 text-center">Distraction-free player · Click any timestamp on the right to jump straight to that moment.</p>
+        </div>
+
+        <!-- RIGHT: 3-Tab AI Assistant (Notes | Ask AI | 5-Min Quiz) -->
+        <div class="lg:col-span-5 flex flex-col min-h-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+
+          <!-- Right Panel Tabs -->
+          <div class="grid grid-cols-3 p-2 gap-1 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 shrink-0">
+            <button id="tabNotesBtn" type="button" class="study-tab py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-lens-600 shadow-sm transition">AI Notes</button>
+            <button id="tabAskBtn" type="button" class="study-tab py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition">Ask AI</button>
+            <button id="tabQuizBtn" type="button" class="study-tab py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition">5-Min Quiz</button>
+          </div>
+
+          <!-- TAB 1: AI NOTES -->
+          <div id="paneNotes" class="flex-1 min-h-0 flex flex-col">
+            <div class="px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="notesTypeSelect" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium">
+                  <option value="auto">Balanced</option>
+                  <option value="lecture">Exam Guide</option>
+                  <option value="revision">Quick Sheet</option>
+                  <option value="steps">Step-by-Step</option>
+                </select>
+                <input id="notesStartInput" type="text" placeholder="Start 02:00" class="w-20 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <input id="notesEndInput" type="text" placeholder="End 12:00" class="w-20 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <button id="regenNotesBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold">Go</button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="copyNotesBtn" type="button" class="px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Copy</button>
+                <button id="saveNotesBtn" type="button" class="px-2.5 py-1 rounded-full bg-lens-600 hover:bg-lens-700 text-white text-xs font-semibold">Save</button>
+                <button id="exportPdfBtn" type="button" class="px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">PDF</button>
+              </div>
+            </div>
+            <div id="notesModalBody" class="flex-1 overflow-y-auto p-4 space-y-4 text-sm"></div>
+          </div>
+
+          <!-- TAB 2: ASK AI ABOUT THIS VIDEO -->
+          <div id="paneAsk" class="hidden flex-1 min-h-0 flex flex-col">
+            <div id="videoChatMessages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+            <form id="videoChatForm" class="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
+              <input id="videoChatInput" type="text" placeholder="Ask a doubt about this video..." class="flex-1 px-3.5 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm focus:outline-none focus:border-lens-600" />
+              <button id="videoChatSendBtn" type="submit" class="px-4 py-2 rounded-full bg-lens-600 hover:bg-lens-700 text-white text-xs font-bold transition">Ask</button>
+            </form>
+          </div>
+
+          <!-- TAB 3: 5-MIN QUICK QUIZ -->
+          <div id="paneQuiz" class="hidden flex-1 min-h-0 flex flex-col">
+            <div class="px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs shrink-0">
+              <span id="quizScoreBadge" class="font-bold text-slate-700 dark:text-slate-200">5-Min Active Recall Quiz</span>
+              <button id="regenQuizBtn" type="button" class="px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Restart Quiz</button>
+            </div>
+            <div id="quizBody" class="flex-1 overflow-y-auto p-4 space-y-4 text-sm"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -391,6 +459,7 @@
       token: localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '',
       user: null,
       authMode: 'login',
+      googleClientId: '',
       chats: [],
       activeChatId: null,
       bookmarks: [],
@@ -401,8 +470,12 @@
       duration: 'Any',
       includeComments: false,
       pendingFile: null,
-      currentNoteVideo: null,
+      studyVideo: null,
+      studyTab: 'notes',
       currentNoteObj: null,
+      videoChatHistory: [],
+      quizData: null,
+      quizAnswers: {},
       syncTimer: null,
       desktopSidebarClosed: false
     };
@@ -430,7 +503,7 @@
       if (err && err.friendly) return err.friendly;
       const raw = String((err && err.message) || err || '').toLowerCase();
       if (raw.includes('failed to fetch') || raw.includes('networkerror') || raw.includes('load failed')) {
-        return 'Unable to connect to the server. Please make sure the backend is running.';
+        return 'Unable to connect to the server. Please try again in a few seconds.';
       }
       if (raw.includes('timeout') || raw.includes('abort')) {
         return 'The request took too long to respond. Please try again.';
@@ -508,6 +581,57 @@
       updateThemeLabel();
     });
 
+    // ==================== REAL GOOGLE SIGN-IN (GIS) ====================
+    async function initGoogleSignIn() {
+      try {
+        const cfg = await apiFetch('/api/auth/config', {}, 0);
+        state.googleClientId = (cfg && cfg.google_client_id) ? cfg.google_client_id : '';
+      } catch (_) {
+        state.googleClientId = '';
+      }
+
+      if (!state.googleClientId) return;
+
+      const tryRender = (retries = 12) => {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: state.googleClientId,
+            callback: handleGoogleCredentialResponse
+          });
+          const wrap = $('googleRealBtnWrap');
+          wrap.innerHTML = '';
+          window.google.accounts.id.renderButton(wrap, {
+            theme: 'outline',
+            size: 'large',
+            shape: 'pill',
+            text: 'continue_with',
+            width: 360
+          });
+          wrap.classList.remove('hidden');
+          $('googleAuthBtn').classList.add('hidden');
+        } else if (retries > 0) {
+          setTimeout(() => tryRender(retries - 1), 300);
+        }
+      };
+      tryRender();
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+      hideAuthMsg();
+      try {
+        const remember = $('authRemember').checked;
+        const data = await apiFetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential: response.credential, remember })
+        }, 0);
+        saveToken(data.token, remember);
+        await enterWorkspace(data.user);
+      } catch (err) {
+        showAuthMsg(friendlyError(err));
+      }
+    }
+
     // ==================== AUTH UI & LOGIC ====================
     function setAuthMode(mode) {
       state.authMode = mode;
@@ -563,7 +687,12 @@
       $('appShell').classList.remove('hidden');
       $('userNameText').textContent = user.name || 'Student';
       $('userEmailText').textContent = user.email || '';
-      $('userAvatar').textContent = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+      const av = $('userAvatar');
+      if (user.avatar_url) {
+        av.innerHTML = `<img src="${escapeHtml(user.avatar_url)}" alt="" class="w-full h-full object-cover" />`;
+      } else {
+        av.textContent = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+      }
       await loadUserDataFromServer();
       renderSidebar();
       showView('home');
@@ -753,7 +882,7 @@
         const res = await fetch(API_BASE + '/health');
         const data = await res.json();
         $('statusDot').className = 'w-2 h-2 rounded-full bg-emerald-500';
-        $('statusText').textContent = 'Connected v' + (data.version || '3.4.0');
+        $('statusText').textContent = 'Connected v' + (data.version || '4.1.0');
       } catch (_) {
         $('statusDot').className = 'w-2 h-2 rounded-full bg-rose-500';
         $('statusText').textContent = 'Backend offline';
@@ -1133,10 +1262,10 @@
                         .join('');
                       return `
                         <div class="rounded-2xl border ${isSel ? 'border-lens-600 ring-2 ring-lens-600/20' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row gap-4 transition">
-                          <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="relative sm:w-56 shrink-0 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-video block group">
+                          <button type="button" data-study-vid="${v.video_id}" data-study-title="${escapeHtml(v.title)}" data-study-channel="${escapeHtml(v.channel)}" data-study-tab="notes" class="relative sm:w-56 shrink-0 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-video block group text-left">
                             <img src="${escapeHtml(v.thumbnail)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition" />
                             <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[10px] font-semibold">${escapeHtml(v.duration)}</span>
-                          </a>
+                          </button>
                           <div class="flex-1 min-w-0 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
                               <span class="px-2.5 py-0.5 rounded-full bg-lens-50 dark:bg-lens-600/20 text-lens-600 dark:text-indigo-300 text-[11px] font-semibold">${escapeHtml(v.badge)}</span>
@@ -1147,14 +1276,16 @@
                             <div class="text-xs text-slate-500">Best for: ${escapeHtml(v.best_for)}</div>
                             <ul class="space-y-0.5">${reasonsHtml}</ul>
                             <div class="flex flex-wrap items-center gap-2 pt-2">
-                              <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="px-4 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">Watch</a>
+                              <button type="button" data-study-vid="${v.video_id}" data-study-title="${escapeHtml(v.title)}" data-study-channel="${escapeHtml(v.channel)}" data-study-tab="notes" class="px-4 py-1.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                                <i data-lucide="play" class="w-3.5 h-3.5"></i>Study Mode
+                              </button>
+                              <button type="button" data-study-vid="${v.video_id}" data-study-title="${escapeHtml(v.title)}" data-study-channel="${escapeHtml(v.channel)}" data-study-tab="quiz" class="px-3.5 py-1.5 rounded-full border border-lens-200 dark:border-indigo-700 text-lens-600 dark:text-indigo-300 hover:bg-lens-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 transition">
+                                <i data-lucide="brain" class="w-3.5 h-3.5"></i>5-Min Quiz
+                              </button>
                               <button type="button" data-select-sec="${turn.id}::${sIdx}::${v.video_id}" class="px-3.5 py-1.5 rounded-full border ${isSel ? 'border-lens-600 bg-lens-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'} text-xs font-semibold transition">
-                                ${isSel ? 'Selected ✓' : 'Select option'}
+                                ${isSel ? 'Selected ✓' : 'Select'}
                               </button>
-                              <button type="button" data-notes-vid="${v.video_id}" data-notes-title="${escapeHtml(v.title)}" data-notes-channel="${escapeHtml(v.channel)}" class="px-3.5 py-1.5 rounded-full border border-lens-200 dark:border-indigo-700 text-lens-600 dark:text-indigo-300 hover:bg-lens-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1 transition">
-                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>AI Notes
-                              </button>
-                              <button type="button" data-bookmark-vid="${turn.id}::${sIdx}::${v.video_id}" class="px-3 py-1.5 rounded-full text-xs font-semibold ${isSaved ? 'text-lens-600' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}">
+                              <button type="button" data-bookmark-vid="${turn.id}::${sIdx}::${v.video_id}" class="px-2.5 py-1.5 rounded-full text-xs font-semibold ${isSaved ? 'text-lens-600' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}">
                                 ${isSaved ? 'Saved ✓' : 'Save'}
                               </button>
                             </div>
@@ -1277,13 +1408,16 @@
         });
       });
 
-      box.querySelectorAll('[data-notes-vid]').forEach((btn) => {
+      box.querySelectorAll('[data-study-vid]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          openNotesModal({
-            video_id: btn.dataset.notesVid,
-            title: btn.dataset.notesTitle,
-            channel: btn.dataset.notesChannel
-          });
+          openStudyWorkspace(
+            {
+              video_id: btn.dataset.studyVid,
+              title: btn.dataset.studyTitle,
+              channel: btn.dataset.studyChannel
+            },
+            btn.dataset.studyTab || 'notes'
+          );
         });
       });
     }
@@ -1315,24 +1449,70 @@
       sendMessage({ text, file: state.pendingFile, createNewChat: false });
     });
 
-    // ==================== AI NOTES MODAL (UPGRADED) ====================
-    async function openNotesModal(video) {
-      state.currentNoteVideo = video;
-      state.currentNoteObj = null;
+    // ==================== DISTRACTION-FREE SPLIT-SCREEN STUDY MODE ====================
+    function setPlayerVideo(videoId, startSeconds = 0, autoplay = false) {
+      const params = new URLSearchParams({ rel: '0', modestbranding: '1' });
+      if (startSeconds > 0) params.set('start', String(startSeconds));
+      if (autoplay) params.set('autoplay', '1');
+      $('studyIframe').src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+    }
+
+    function switchStudyTab(tab) {
+      state.studyTab = tab;
+      $('paneNotes').classList.toggle('hidden', tab !== 'notes');
+      $('paneAsk').classList.toggle('hidden', tab !== 'ask');
+      $('paneQuiz').classList.toggle('hidden', tab !== 'quiz');
+
+      const activeCls = 'study-tab py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-lens-600 shadow-sm transition';
+      const idleCls = 'study-tab py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition';
+      $('tabNotesBtn').className = tab === 'notes' ? activeCls : idleCls;
+      $('tabAskBtn').className = tab === 'ask' ? activeCls : idleCls;
+      $('tabQuizBtn').className = tab === 'quiz' ? activeCls : idleCls;
+
+      if (tab === 'notes' && !state.currentNoteObj) fetchNotesForStudyVideo();
+      if (tab === 'quiz' && !state.quizData) fetchQuizForStudyVideo();
+    }
+
+    async function openStudyWorkspace(video, initialTab = 'notes', preloadedNote = null) {
+      state.studyVideo = video;
+      state.currentNoteObj = preloadedNote;
+      state.videoChatHistory = [];
+      state.quizData = null;
+      state.quizAnswers = {};
+
+      $('studyTitle').textContent = video.title;
+      $('studyMeta').textContent = video.channel || '';
+      $('studyYoutubeLink').href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.video_id)}`;
       $('notesTypeSelect').value = 'auto';
       $('notesStartInput').value = '';
       $('notesEndInput').value = '';
-      $('notesControlsBar').classList.remove('hidden');
-      $('notesModal').classList.remove('hidden');
-      await fetchNotesForCurrentVideo();
+
+      setPlayerVideo(video.video_id, 0, false);
+      renderVideoChatMessages();
+      $('studyModal').classList.remove('hidden');
+      refreshIcons();
+
+      if (preloadedNote) {
+        $('studyMeta').textContent = (preloadedNote.channel || '') + (preloadedNote.source_mode ? ' · Source: ' + preloadedNote.source_mode : '');
+        renderNotesBody(preloadedNote.notes || {});
+      }
+      switchStudyTab(initialTab);
     }
 
-    async function fetchNotesForCurrentVideo() {
-      const video = state.currentNoteVideo;
+    $('closeStudyModalBtn').addEventListener('click', () => {
+      $('studyIframe').src = '';
+      $('studyModal').classList.add('hidden');
+    });
+
+    $('tabNotesBtn').addEventListener('click', () => switchStudyTab('notes'));
+    $('tabAskBtn').addEventListener('click', () => switchStudyTab('ask'));
+    $('tabQuizBtn').addEventListener('click', () => switchStudyTab('quiz'));
+
+    // --- Tab 1: AI Notes ---
+    async function fetchNotesForStudyVideo() {
+      const video = state.studyVideo;
       if (!video) return;
 
-      $('notesModalTitle').textContent = video.title;
-      $('notesModalMeta').textContent = video.channel || 'Generating structured study notes...';
       $('notesModalBody').innerHTML = `
         <div class="flex items-center gap-2.5 text-xs text-slate-500 py-6">
           <span class="w-2.5 h-2.5 rounded-full bg-lens-600 animate-ping"></span>
@@ -1355,8 +1535,8 @@
         }, 1);
         state.currentNoteObj = data;
         const srcLabel = data.source_mode ? (' · Source: ' + data.source_mode) : '';
-        $('notesModalMeta').textContent = (data.channel || '') + srcLabel;
-        renderNotesBody(data.notes || {}, data.video_id);
+        $('studyMeta').textContent = (data.channel || '') + srcLabel;
+        renderNotesBody(data.notes || {});
       } catch (err) {
         $('notesModalBody').innerHTML = `
           <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-medium">
@@ -1367,14 +1547,13 @@
       }
     }
 
-    function renderNotesBody(n, videoId) {
+    function renderNotesBody(n) {
       const kp = (n.key_points || []).map((p) => `<li>${escapeHtml(p)}</li>`).join('');
       const fm = (n.formulas_or_steps || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('');
       const ts = (n.timestamps || [])
         .map((t) => {
           const secs = parseTimeToSeconds(t.time);
-          const href = videoId ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${secs}s` : '#';
-          return `<a href="${href}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-800 hover:bg-lens-100 text-lens-600 dark:text-indigo-300 text-xs font-semibold transition">${escapeHtml(t.time)} · ${escapeHtml(t.label)}</a>`;
+          return `<button type="button" data-seek-sec="${secs}" class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-800 hover:bg-lens-100 text-lens-600 dark:text-indigo-300 text-xs font-semibold transition">${escapeHtml(t.time)} · ${escapeHtml(t.label)}</button>`;
         })
         .join('');
       const tips = (n.exam_tips || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('');
@@ -1384,13 +1563,20 @@
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-sm leading-relaxed">${escapeHtml(n.summary || '')}</div>
           ${kp ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Key Concepts</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${kp}</ul></div>` : ''}
           ${fm ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Formulas &amp; Steps</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${fm}</ul></div>` : ''}
-          ${ts ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Clickable Timestamps</h4><div class="flex flex-wrap gap-2">${ts}</div></div>` : ''}
+          ${ts ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Jump to Timestamp</h4><div class="flex flex-wrap gap-2">${ts}</div></div>` : ''}
           ${tips ? `<div><h4 class="font-bold text-slate-900 dark:text-white mb-1.5">Study &amp; Exam Tips</h4><ul class="list-disc pl-5 space-y-1 text-slate-700 dark:text-slate-300">${tips}</ul></div>` : ''}
         </div>`;
+
+      $('notesModalBody').querySelectorAll('[data-seek-sec]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.studyVideo) {
+            setPlayerVideo(state.studyVideo.video_id, Number(btn.dataset.seekSec || 0), true);
+          }
+        });
+      });
     }
 
-    $('regenNotesBtn').addEventListener('click', fetchNotesForCurrentVideo);
-    $('closeNotesModalBtn').addEventListener('click', () => $('notesModal').classList.add('hidden'));
+    $('regenNotesBtn').addEventListener('click', fetchNotesForStudyVideo);
 
     $('copyNotesBtn').addEventListener('click', async () => {
       if (!state.currentNoteObj) return;
@@ -1429,18 +1615,202 @@
 
     $('exportPdfBtn').addEventListener('click', () => {
       if (!state.currentNoteObj) return;
-      const win = window.open('', '_blank', 'width=800,height=900');
+      const win = window.open('', '_blank', 'width=850,height=950');
       if (!win) return;
       const style = win.document.createElement('style');
-      style.textContent = 'body{font-family:Inter,Arial,sans-serif;padding:28px;line-height:1.6;color:#111}h1{font-size:20px;margin-bottom:6px}h4{margin-top:16px;margin-bottom:6px}ul{padding-left:20px}a{color:#4f46e5;text-decoration:none;margin-right:8px}';
+      style.textContent = 'body{font-family:Inter,Arial,sans-serif;padding:32px;line-height:1.65;color:#0f172a;max-width:740px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}p.meta{font-size:12px;color:#64748b;margin:0 0 20px}h4{font-size:14px;margin:18px 0 6px;color:#1e293b}ul{padding-left:20px;margin:0}li{margin-bottom:4px}button{border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;border-radius:999px;padding:3px 10px;font-size:11px;margin:0 6px 6px 0}';
       win.document.head.appendChild(style);
       const h1 = win.document.createElement('h1');
       h1.textContent = state.currentNoteObj.title;
       win.document.body.appendChild(h1);
+      const meta = win.document.createElement('p');
+      meta.className = 'meta';
+      meta.textContent = 'TubeLens AI Study Notes · ' + (state.currentNoteObj.channel || '');
+      win.document.body.appendChild(meta);
       const content = win.document.createElement('div');
       content.innerHTML = $('notesModalBody').innerHTML;
       win.document.body.appendChild(content);
       setTimeout(() => win.print(), 250);
+    });
+
+    // --- Tab 2: Ask AI About This Video ---
+    function renderVideoChatMessages() {
+      const box = $('videoChatMessages');
+      if (!state.videoChatHistory.length) {
+        box.innerHTML = `
+          <div class="space-y-3 py-4">
+            <p class="text-xs text-slate-500">Ask anything about this video — concepts, formulas, examples, or doubts:</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-quick-ask="Explain the core concept of this video in simple terms." class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-medium hover:border-lens-600 hover:text-lens-600 transition">Explain core concept simply</button>
+              <button type="button" data-quick-ask="Give me 2 exam-style practice questions based on this video." class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-medium hover:border-lens-600 hover:text-lens-600 transition">2 exam practice questions</button>
+              <button type="button" data-quick-ask="List all important formulas or steps covered in this video." class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-medium hover:border-lens-600 hover:text-lens-600 transition">Key formulas &amp; steps</button>
+            </div>
+          </div>`;
+        box.querySelectorAll('[data-quick-ask]').forEach((b) => {
+          b.addEventListener('click', () => askAboutVideo(b.dataset.quickAsk));
+        });
+        return;
+      }
+
+      box.innerHTML = state.videoChatHistory
+        .map((m) => {
+          if (m.role === 'user') {
+            return `<div class="flex justify-end"><div class="max-w-[85%] px-3.5 py-2 rounded-2xl bg-lens-600 text-white text-xs sm:text-sm">${escapeHtml(m.text)}</div></div>`;
+          }
+          const followups = (m.followups || [])
+            .map((f) => `<button type="button" data-quick-ask="${escapeHtml(f)}" class="px-2.5 py-1 rounded-full bg-lens-50 dark:bg-slate-800 text-lens-600 dark:text-indigo-300 text-[11px] font-semibold hover:bg-lens-100">${escapeHtml(f)}</button>`)
+            .join('');
+          return `
+            <div class="space-y-2">
+              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 text-xs sm:text-sm whitespace-pre-line leading-relaxed text-slate-800 dark:text-slate-100">${escapeHtml(m.text)}</div>
+              ${followups ? `<div class="flex flex-wrap gap-1.5">${followups}</div>` : ''}
+            </div>`;
+        })
+        .join('');
+
+      box.querySelectorAll('[data-quick-ask]').forEach((b) => {
+        b.addEventListener('click', () => askAboutVideo(b.dataset.quickAsk));
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function askAboutVideo(questionText) {
+      const q = (questionText || '').trim();
+      if (!q || !state.studyVideo) return;
+
+      state.videoChatHistory.push({ role: 'user', text: q });
+      state.videoChatHistory.push({ role: 'assistant', text: 'Thinking...' });
+      renderVideoChatMessages();
+      $('videoChatSendBtn').disabled = true;
+
+      try {
+        const data = await apiFetch('/api/video-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            video_id: state.studyVideo.video_id,
+            title: state.studyVideo.title,
+            channel: state.studyVideo.channel || '',
+            question: q,
+            history: state.videoChatHistory.slice(0, -1).map((m) => ({ role: m.role, text: m.text }))
+          })
+        }, 1);
+        state.videoChatHistory[state.videoChatHistory.length - 1] = {
+          role: 'assistant',
+          text: data.answer || '',
+          followups: data.followups || []
+        };
+      } catch (err) {
+        state.videoChatHistory[state.videoChatHistory.length - 1] = {
+          role: 'assistant',
+          text: friendlyError(err)
+        };
+      } finally {
+        $('videoChatSendBtn').disabled = false;
+        renderVideoChatMessages();
+      }
+    }
+
+    $('videoChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('videoChatInput').value;
+      $('videoChatInput').value = '';
+      askAboutVideo(q);
+    });
+
+    // --- Tab 3: 5-Min Quick Quiz ---
+    async function fetchQuizForStudyVideo() {
+      const video = state.studyVideo;
+      if (!video) return;
+      state.quizAnswers = {};
+      $('quizScoreBadge').textContent = 'Generating 5-Min Quiz...';
+      $('quizBody').innerHTML = `
+        <div class="flex items-center gap-2.5 text-xs text-slate-500 py-6">
+          <span class="w-2.5 h-2.5 rounded-full bg-lens-600 animate-ping"></span>
+          <span>Creating 5 conceptual MCQs from this video...</span>
+        </div>`;
+
+      try {
+        const data = await apiFetch('/api/generate-quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            video_id: video.video_id,
+            title: video.title,
+            channel: video.channel || '',
+            num_questions: 5
+          })
+        }, 1);
+        state.quizData = data;
+        renderQuiz();
+      } catch (err) {
+        $('quizScoreBadge').textContent = 'Quiz unavailable';
+        $('quizBody').innerHTML = `<div class="p-3.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-medium">${escapeHtml(friendlyError(err))}</div>`;
+      }
+    }
+
+    function renderQuiz() {
+      const qs = (state.quizData && state.quizData.questions) || [];
+      if (!qs.length) {
+        $('quizBody').innerHTML = '<p class="text-xs text-slate-400">No quiz questions generated. Click Restart Quiz to try again.</p>';
+        return;
+      }
+
+      let answeredCount = 0;
+      let correctCount = 0;
+      qs.forEach((q, idx) => {
+        if (state.quizAnswers[idx] !== undefined) {
+          answeredCount++;
+          if (state.quizAnswers[idx] === q.correct_index) correctCount++;
+        }
+      });
+      $('quizScoreBadge').textContent = answeredCount
+        ? `Score: ${correctCount} / ${qs.length} (${answeredCount} answered)`
+        : `5-Min Quiz · ${qs.length} Questions`;
+
+      $('quizBody').innerHTML = qs
+        .map((q, qIdx) => {
+          const picked = state.quizAnswers[qIdx];
+          const optsHtml = q.options
+            .map((opt, oIdx) => {
+              let cls = 'border-slate-200 dark:border-slate-700 hover:border-lens-600 text-slate-700 dark:text-slate-200';
+              if (picked !== undefined) {
+                if (oIdx === q.correct_index) cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 font-semibold';
+                else if (oIdx === picked) cls = 'border-rose-500 bg-rose-50 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200';
+              }
+              return `<button type="button" data-quiz-pick="${qIdx}::${oIdx}" ${picked !== undefined ? 'disabled' : ''} class="w-full text-left px-3.5 py-2 rounded-xl border text-xs sm:text-sm transition ${cls}">${escapeHtml(opt)}</button>`;
+            })
+            .join('');
+
+          const expHtml = picked !== undefined && q.explanation
+            ? `<p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl">${escapeHtml(q.explanation)}</p>`
+            : '';
+
+          return `
+            <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Q${qIdx + 1}. ${escapeHtml(q.question)}</div>
+              <div class="space-y-1.5">${optsHtml}</div>
+              ${expHtml}
+            </div>`;
+        })
+        .join('');
+
+      $('quizBody').querySelectorAll('[data-quiz-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [qIdxStr, oIdxStr] = btn.dataset.quizPick.split('::');
+          state.quizAnswers[Number(qIdxStr)] = Number(oIdxStr);
+          renderQuiz();
+        });
+      });
+    }
+
+    $('regenQuizBtn').addEventListener('click', () => {
+      state.quizAnswers = {};
+      if (state.quizData && state.quizData.questions && state.quizData.questions.length) {
+        renderQuiz();
+      } else {
+        fetchQuizForStudyVideo();
+      }
     });
 
     // ==================== LIBRARY VIEW ====================
@@ -1450,15 +1820,21 @@
       if (type === 'bookmarks') {
         $('libraryTitle').textContent = 'Bookmarks';
         body.innerHTML = state.bookmarks.length
-          ? state.bookmarks.map((v) => `
+          ? state.bookmarks.map((v, idx) => `
               <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="font-bold text-sm truncate">${escapeHtml(v.title)}</div>
                   <div class="text-xs text-slate-500">${escapeHtml(v.channel)} · ${escapeHtml(v.duration)}</div>
                 </div>
-                <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener" class="shrink-0 px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold">Watch</a>
+                <button type="button" data-lib-study="${idx}" class="shrink-0 px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold">Study Mode</button>
               </div>`).join('')
           : '<p class="text-sm text-slate-400">No bookmarks saved yet.</p>';
+        body.querySelectorAll('[data-lib-study]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const v = state.bookmarks[Number(b.dataset.libStudy)];
+            if (v) openStudyWorkspace({ video_id: v.video_id, title: v.title, channel: v.channel || '' }, 'notes');
+          });
+        });
       } else if (type === 'completed') {
         $('libraryTitle').textContent = 'Completed topics';
         body.innerHTML = state.completed.length
@@ -1488,13 +1864,11 @@
           b.addEventListener('click', () => {
             const obj = state.notes[Number(b.dataset.viewSavedNote)];
             if (!obj) return;
-            state.currentNoteVideo = { video_id: obj.video_id, title: obj.title, channel: obj.channel || '' };
-            state.currentNoteObj = obj;
-            $('notesModalTitle').textContent = obj.title;
-            $('notesModalMeta').textContent = (obj.channel || '') + (obj.source_mode ? ' · Source: ' + obj.source_mode : '');
-            $('notesControlsBar').classList.remove('hidden');
-            renderNotesBody(obj.notes || {}, obj.video_id);
-            $('notesModal').classList.remove('hidden');
+            openStudyWorkspace(
+              { video_id: obj.video_id, title: obj.title, channel: obj.channel || '' },
+              'notes',
+              obj
+            );
           });
         });
 
@@ -1518,6 +1892,7 @@
       initTheme();
       refreshIcons();
       checkBackend();
+      initGoogleSignIn();
 
       if (state.token) {
         try {

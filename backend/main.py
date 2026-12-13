@@ -53,7 +53,7 @@ APP_DATA_DIR = os.path.join(os.path.expanduser("~"), ".tubelens_ai")
 os.makedirs(APP_DATA_DIR, exist_ok=True)
 DATA_DB = os.path.join(APP_DATA_DIR, "tubelens_data.db")
 
-app = FastAPI(title="TubeLens AI API", version="4.0.0")
+app = FastAPI(title="TubeLens AI API", version="4.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -355,6 +355,21 @@ class NotesRequest(BaseModel):
     end_time: str = ""
 
 
+class VideoChatRequest(BaseModel):
+    video_id: str
+    title: str
+    channel: str = ""
+    question: str
+    history: list[dict[str, str]] = []
+
+
+class QuizRequest(BaseModel):
+    video_id: str
+    title: str
+    channel: str = ""
+    num_questions: int = 5
+
+
 # -------------------- AUTH ENDPOINTS --------------------
 @app.get("/api/auth/config")
 async def auth_config() -> dict[str, Any]:
@@ -465,7 +480,9 @@ async def auth_google(req: GoogleAuthRequest) -> dict[str, Any]:
     )
     if row:
         user_id = int(row[0])
-        user_obj = serialize_user(row)
+        if avatar_url and not row[4]:
+            db_execute("UPDATE users SET avatar_url = ? WHERE id = ?", (avatar_url, user_id))
+        user_obj = serialize_user((row[0], row[1], row[2], row[3], avatar_url or row[4]))
     else:
         now = time.time()
         inserted = db_fetchone(
@@ -520,7 +537,7 @@ async def auth_logout(authorization: Optional[str] = Header(default=None)) -> di
     return {"ok": True}
 
 
-# -------------------- ADMIN ACTIVITY STATS (PROTECTED BY ADMIN_KEY) --------------------
+# -------------------- ADMIN ACTIVITY STATS --------------------
 @app.get("/api/admin/stats")
 async def admin_stats(key: str = Query(default="")) -> dict[str, Any]:
     if not ADMIN_KEY or not hmac.compare_digest(key, ADMIN_KEY):
@@ -714,7 +731,7 @@ async def search_youtube_videos(
             q = f"{q} {language}"
 
     fetch_count = max(20, min(max_results, 25))
-    cache_key = f"yt_v40:{q.lower()}:{fetch_count}:{duration}"
+    cache_key = f"yt_v41:{q.lower()}:{fetch_count}:{duration}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached
@@ -895,12 +912,46 @@ async def fetch_transcript_fast(video_id: str, timeout: float = 3.5) -> list[dic
         return []
 
 
+async def get_video_context_cached(video_id: str) -> tuple[str, str]:
+    cache_key = f"vctx_v41:{video_id}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return str(cached.get("context", "")), str(cached.get("source_mode", "Topic Overview"))
+
+    transcript, description = await asyncio.gather(
+        fetch_transcript_fast(video_id, timeout=3.5),
+        fetch_video_description_fast(video_id),
+    )
+
+    transcript_text = ""
+    if transcript:
+        lines: list[str] = []
+        for item in transcript[:220]:
+            start_s = int(float(item.get("start", 0)))
+            mm, ss = divmod(start_s, 60)
+            lines.append(f"[{mm:02d}:{ss:02d}] {item.get('text', '')}")
+        transcript_text = "\n".join(lines)[:10000]
+
+    if transcript_text:
+        context = f"Transcript:\n{transcript_text}"
+        mode = "Video Transcript"
+    elif description:
+        context = f"Video Description & Chapters:\n{description}"
+        mode = "Video Description & Metadata"
+    else:
+        context = "Transcript and description were unavailable. Use the video title and subject knowledge."
+        mode = "Topic Overview"
+
+    cache_set(cache_key, {"context": context, "source_mode": mode}, ttl_seconds=3600)
+    return context, mode
+
+
 # -------------------- MAIN API ENDPOINTS --------------------
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "version": "4.0.0",
+        "version": "4.1.0",
         "database": "postgresql" if USE_POSTGRES else "sqlite",
         "gemini_key_loaded": bool(GEMINI_API_KEY),
         "youtube_key_loaded": bool(YOUTUBE_API_KEY),
@@ -1117,26 +1168,12 @@ async def generate_notes(req: NotesRequest) -> dict[str, Any]:
     note_type = (req.note_type or "auto").strip().lower()
     start_t = (req.start_time or "").strip()
     end_t = (req.end_time or "").strip()
-    cache_key = f"notes_v40:{req.video_id}:{note_type}:{start_t}:{end_t}"
+    cache_key = f"notes_v41:{req.video_id}:{note_type}:{start_t}:{end_t}"
     cached = cache_get(cache_key)
     if cached is not None:
         return cached
 
-    transcript, description = await asyncio.gather(
-        fetch_transcript_fast(req.video_id, timeout=3.5),
-        fetch_video_description_fast(req.video_id),
-    )
-
-    transcript_text = ""
-    if transcript:
-        lines: list[str] = []
-        for item in transcript[:220]:
-            start_s = int(float(item.get("start", 0)))
-            mm, ss = divmod(start_s, 60)
-            lines.append(f"[{mm:02d}:{ss:02d}] {item.get('text', '')}")
-        transcript_text = "\n".join(lines)[:10000]
-
-    source_mode = "Video Transcript" if transcript_text else ("Video Description & Metadata" if description else "Topic Overview")
+    context_block, source_mode = await get_video_context_cached(req.video_id)
 
     style_map = {
         "auto": "Balanced, structured study notes with key takeaways, formulas/steps, and revision tips.",
@@ -1149,14 +1186,6 @@ async def generate_notes(req: NotesRequest) -> dict[str, Any]:
     time_range = ""
     if start_t or end_t:
         time_range = f"Focus specifically on the segment from {start_t or '0:00'} to {end_t or 'end'}."
-
-    context_block = ""
-    if transcript_text:
-        context_block = f"Transcript:\n{transcript_text}"
-    elif description:
-        context_block = f"Video Description & Chapters:\n{description}"
-    else:
-        context_block = "Transcript and description were unavailable. Generate accurate, structured study notes based on the video title and subject."
 
     prompt = (
         "You are TubeLens AI. Create clear, well-structured, professional English study notes for this YouTube video.\n"
@@ -1192,6 +1221,94 @@ async def generate_notes(req: NotesRequest) -> dict[str, Any]:
         "note_type": note_type,
         "source_mode": source_mode,
         "notes": notes,
+    }
+    cache_set(cache_key, result, ttl_seconds=86400)
+    return result
+
+
+@app.post("/api/video-chat")
+async def video_chat(req: VideoChatRequest) -> dict[str, Any]:
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Please enter a question about this video.")
+
+    context_block, _ = await get_video_context_cached(req.video_id)
+    history_lines = "\n".join(
+        f"{m.get('role', 'user').title()}: {m.get('text', '')[:300]}"
+        for m in req.history[-6:]
+    )
+
+    prompt = (
+        "You are TubeLens AI Tutor. Answer the student's question clearly and concisely in professional English, "
+        "grounded in this YouTube video's content. Reference timestamps like [04:15] when helpful.\n"
+        f"Video Title: {req.title}\nChannel: {req.channel}\n\n"
+        f"{context_block[:8500]}\n\n"
+        f"Previous conversation:\n{history_lines or 'None'}\n\n"
+        f"Student question: {question}\n\n"
+        "Return ONLY valid JSON:\n"
+        "{\n"
+        '  "answer": "Clear, helpful answer with bullet points or steps if needed",\n'
+        '  "followups": ["Short suggested follow-up question 1", "Short suggested follow-up question 2"]\n'
+        "}"
+    )
+
+    data = await call_gemini_json([prompt], max_tokens=1500, temperature=0.25)
+    return {
+        "answer": str(data.get("answer") or "I could not generate an answer. Please try rephrasing your question."),
+        "followups": data.get("followups") if isinstance(data.get("followups"), list) else [],
+    }
+
+
+@app.post("/api/generate-quiz")
+async def generate_quiz(req: QuizRequest) -> dict[str, Any]:
+    count = max(3, min(req.num_questions, 8))
+    cache_key = f"quiz_v41:{req.video_id}:{count}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
+    context_block, source_mode = await get_video_context_cached(req.video_id)
+    prompt = (
+        f"Create a {count}-question multiple-choice study quiz in clear professional English based on this YouTube video.\n"
+        f"Video Title: {req.title}\nChannel: {req.channel}\n\n"
+        f"{context_block[:8500]}\n\n"
+        "Return ONLY valid JSON with this exact schema:\n"
+        "{\n"
+        '  "questions": [\n'
+        "    {\n"
+        '      "question": "Clear conceptual or exam-style question",\n'
+        '      "options": ["Option A", "Option B", "Option C", "Option D"],\n'
+        '      "correct_index": 0,\n'
+        '      "explanation": "1-2 sentence explanation of why the correct option is right"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n"
+        "Ensure each question has exactly 4 options and correct_index is 0, 1, 2, or 3."
+    )
+
+    raw = await call_gemini_json([prompt], max_tokens=2400, temperature=0.3)
+    questions = raw.get("questions") if isinstance(raw.get("questions"), list) else []
+    cleaned: list[dict[str, Any]] = []
+    for q in questions[:count]:
+        opts = q.get("options") if isinstance(q.get("options"), list) else []
+        if len(opts) >= 2:
+            idx = int(q.get("correct_index", 0) or 0)
+            if idx < 0 or idx >= len(opts):
+                idx = 0
+            cleaned.append(
+                {
+                    "question": str(q.get("question", "")),
+                    "options": [str(o) for o in opts[:4]],
+                    "correct_index": idx,
+                    "explanation": str(q.get("explanation", "")),
+                }
+            )
+
+    result = {
+        "video_id": req.video_id,
+        "title": req.title,
+        "source_mode": source_mode,
+        "questions": cleaned,
     }
     cache_set(cache_key, result, ttl_seconds=86400)
     return result
